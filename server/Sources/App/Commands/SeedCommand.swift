@@ -3,7 +3,7 @@ import FrndstrAPI
 import Vapor
 
 /// `./App seed` fills an empty server with demo users, friendships, two weeks of posts, comments,
-/// reactions, streaks and live moments. All photos are plain colour gradients made with ffmpeg.
+/// reactions, streaks, live moments and public moments. All photos are plain colour gradients made with ffmpeg.
 /// Meant for `scripts/demo.sh`, never for a real family server: it refuses to run once accounts exist.
 struct SeedCommand: AsyncCommand {
     struct Signature: CommandSignature {
@@ -144,9 +144,23 @@ struct SeedCommand: AsyncCommand {
                 try await images.gradient(width: size.0, height: size.1, to: "\(directory)/\(variant).jpg", random: &random)
             }
             try await MemoryBackup(memory, ownerID: ids[0]).create(on: db)
+            // Two of them are public, so Journal shows them as such.
+            if [2, 3].contains(back) {
+                try await images.publicMoment(id: memory.id, ownerID: ids[0], caption: memory.caption,
+                                              takenAt: memory.takenAt, random: &random)
+            }
         }
 
-        return "Seeded \(users.count) users, \(postCount) posts, 3 live moments and 8 memories."
+        // Friends' public moments over the last two weeks; Anna's newest is still live, so Demo doesn't see it yet.
+        let places = [PostLocation(latitude: 53.55, longitude: 9.99, placeName: "Hamburg, Germany"), nil,
+                      PostLocation(latitude: 54.32, longitude: 10.13, placeName: "Kiel, Germany")]
+        for (index, hoursAgo) in [2, 30, 52, 75, 100, 150, 200, 260, 330].enumerated() {
+            try await images.publicMoment(id: UUID(), ownerID: ids[1 + index % 4], caption: captions[index % captions.count],
+                                          takenAt: now.addingTimeInterval(-Double(hoursAgo) * 3600),
+                                          location: places[index % places.count], random: &random)
+        }
+
+        return "Seeded \(users.count) users, \(postCount) posts, 3 live moments, 8 memories and 11 public moments."
     }
 }
 
@@ -178,6 +192,16 @@ private struct GradientMaker {
         let media = PostMedia(id: id, ownerID: ownerID, kind: .image, processed: processed)
         try await media.create(on: app.db)
         return media
+    }
+
+    func publicMoment(id: UUID, ownerID: UUID, caption: String?, takenAt: Date, location: PostLocation? = nil,
+                      random: inout SeededRandom) async throws {
+        let directory = PublicMoment.directory(for: id, in: app)
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+        try await gradient(width: 1080, height: 1440, to: "\(directory)/image.jpg", random: &random)
+        try await gradient(width: 270, height: 360, to: "\(directory)/thumb.jpg", random: &random)
+        try await PublicMoment(id: id, ownerID: ownerID, caption: caption, takenAt: takenAt, location: location)
+            .create(on: app.db)
     }
 
     func avatar(for user: User, random: inout SeededRandom) async throws {

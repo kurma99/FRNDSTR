@@ -220,32 +220,29 @@ struct APIClient {
         let _: Empty = try await send("POST", "\(API.Path.moment(id))/screenshot")
     }
 
-    // MARK: Highlights
+    // MARK: Public moments
 
-    /// Empty unless it's you or a friend.
-    func highlights(of userID: UUID) async throws -> [HighlightDTO] {
-        try await send("GET", API.Path.highlights(of: userID))
+    /// Public moments, newest first: your own, and your friends' once their 24 hours are over.
+    /// `user` limits it to one person.
+    func publicFeed(user: UUID?, before cursor: String?, limit: Int = API.PublicMoments.pageSize) async throws -> PublicFeedPage {
+        var query = [URLQueryItem(name: "limit", value: String(limit))]
+        if let user { query.append(URLQueryItem(name: "user", value: user.uuidString)) }
+        if let cursor { query.append(URLQueryItem(name: "before", value: cursor)) }
+        return try await send("GET", API.Path.feed, query: query)
     }
 
-    func createHighlight(title: String) async throws -> HighlightDTO {
-        try await send("POST", API.Path.highlights, body: CreateHighlightRequest(title: title))
+    /// Archive IDs of your own public moments.
+    func publicMomentIDs() async throws -> [UUID] {
+        try await send("GET", API.Path.publicMoments)
     }
 
-    func updateHighlight(_ id: UUID, _ body: UpdateHighlightRequest) async throws -> HighlightDTO {
-        try await send("PATCH", API.Path.highlight(id), body: body)
+    /// Multipart upload: `image` (composite) + `thumb` JPEGs and a JSON `payload`. Repeating it is a no-op.
+    func makePublic(_ body: MakePublicRequest, image: Data, thumbnail: Data) async throws -> PublicMomentDTO {
+        try await sendMultipart(API.Path.publicMoments, jpegs: [("image", image), ("thumb", thumbnail)], payload: body)
     }
 
-    func deleteHighlight(_ id: UUID) async throws {
-        let _: Empty = try await send("DELETE", API.Path.highlight(id))
-    }
-
-    /// Multipart upload: `image` (composite) + `thumbnail` JPEGs and a JSON `payload`.
-    func addHighlightItem(to id: UUID, image: Data, thumbnail: Data, request body: AddHighlightItemRequest) async throws -> HighlightDTO {
-        try await sendMultipart(API.Path.highlightItems(id), jpegs: [("image", image), ("thumbnail", thumbnail)], payload: body)
-    }
-
-    func removeHighlightItem(_ itemID: UUID, from id: UUID) async throws -> HighlightDTO {
-        try await send("DELETE", API.Path.highlightItem(id, itemID))
+    func makePrivate(_ id: UUID) async throws {
+        let _: Empty = try await send("DELETE", API.Path.publicMoment(id))
     }
 
     // MARK: Memories backup

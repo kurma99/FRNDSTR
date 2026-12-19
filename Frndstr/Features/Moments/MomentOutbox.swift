@@ -16,6 +16,8 @@ nonisolated struct OutboxEntry: Codable, Identifiable, Hashable, Sendable {
     var recipientNames: [String]
     var location: PostLocation?
     var shareAsPost: Bool
+    /// Becomes a public moment once it has arrived. Missing in entries from before public moments.
+    var keepPublic: Bool?
     /// Post photos already uploaded by an earlier attempt, and when (the server drops unused ones after a day).
     var postMediaIDs: [UUID]?
     var postMediaUploadedAt: Date?
@@ -211,12 +213,25 @@ final class MomentOutbox {
                 caption: entry.caption, recipientIDs: entry.recipientIDs, layout: entry.layout,
                 postMediaIDs: postMediaIDs.isEmpty ? nil : postMediaIDs, location: entry.location,
                 clientID: entry.id, takenAt: entry.takenAt, allFriends: entry.allFriends ? true : nil))
+            if entry.keepPublic == true { try await keepPublic(entry.id, using: app) }
         } catch {
             app.handle(error)
             throw error
         }
         store.remove(entry.id)
         entries.removeAll { $0.id == entry.id }
+    }
+
+    /// Uploads the archived composite as a public moment. If the server refuses, it simply stays private
+    /// (it can still be made public in Journal); without a connection the whole entry is tried again,
+    /// which is safe because both uploads are no-ops the second time.
+    private func keepPublic(_ id: UUID, using app: AppModel) async throws {
+        guard let userID else { return }
+        let archive = MomentArchive.forUser(userID)
+        guard let memory = archive.moment(id) else { return }
+        do {
+            try await PublicMoments.shared.makePublic(memory, archive: archive, using: app)
+        } catch let error where !OutboxStore.isWorthRetrying(error) {}
     }
 
     /// What a sent moment changes: the feed, the Memories backup, streak reminders.

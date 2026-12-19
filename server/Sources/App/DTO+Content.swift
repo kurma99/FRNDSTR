@@ -27,7 +27,6 @@ extension InboxPage: @retroactive Content {}
 extension MomentTimeDTO: @retroactive Content {}
 extension MomentWindow: @retroactive Content {}
 extension StreakDTO: @retroactive Content {}
-extension HighlightDTO: @retroactive Content {}
-extension CreateHighlightRequest: @retroactive Content {}
-extension UpdateHighlightRequest: @retroactive Content {}
+extension PublicMomentDTO: @retroactive Content {}
+extension PublicFeedPage: @retroactive Content {}
 extension MemoryDTO: @retroactive Content {}

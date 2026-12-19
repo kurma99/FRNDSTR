@@ -2,7 +2,7 @@ import FrndstrAPI
 import SwiftUI
 import UIKit
 
-/// Full-screen, story-style player shared by Memories, live moments on a profile and highlights.
+/// Full-screen, story-style player shared by Memories, live moments on a profile and public moments.
 /// Each item is shown for `secondsPerItem`, then the next one follows; after the last it closes.
 /// Tap the right side or swipe left for the next item, tap the left side or swipe right for the
 /// previous one, swipe down to close, touch and hold to pause. Tapping the small photo of a
@@ -161,7 +161,7 @@ struct StoryPlayer<Item: Identifiable, Content: View, Header: View, Actions: Vie
 }
 
 extension StoryPlayer where Actions == EmptyView {
-    /// Without a "…" button (friends' moments, highlights).
+    /// Without a "…" button (friends' moments).
     init(items: [Item], startIndex: Int = 0, secondsPerItem: Double = 3, onShow: @escaping (Item) -> Void = { _ in },
          @ViewBuilder content: @escaping (Item) -> Content, @ViewBuilder header: @escaping (Item) -> Header) {
         self.items = items

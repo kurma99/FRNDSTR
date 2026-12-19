@@ -22,7 +22,7 @@ Private, self-hosted family Instagram with BeReal-style Moments. This is a livin
 | Thumbnails, video transcode (→ H.264 MP4) | Server (ffmpeg) | Uniform, web-compatible output; saves phone battery. |
 | Feed ordering, pagination | Server | Cursor pagination by `createdAt`. |
 | Moments media | Server = **relay only**, deleted after 24h | Recipients must not keep it, so the server can't either. |
-| Highlights (M6.2) | Server (permanent), uploaded by the sender from their archive | The sender chose to keep them visible to friends. |
+| Public moments (M10b, replaced Highlights) | Server (permanent), uploaded by the sender from their archive | The sender chose to keep them visible to friends. |
 | Sender's moments archive | **Phone** (app storage + optional auto-save to Photos) + **private owner-only backup on the server** (M6.4) | "I keep it, my friends don't." The backup means a new phone, a reinstall or a changed app ID can't lose it. |
 | Streak calculation | Server | Needs both sides' activity; tamper-free. |
 | Notification events | Server: `/api/inbox?since=` | The phone polls now; APNs later pushes the same events. |
@@ -33,7 +33,7 @@ Private, self-hosted family Instagram with BeReal-style Moments. This is a livin
 | EXIF/IPTC/XMP writing, saving to Photos | **Phone** | PhotoKit and user consent live on the device. |
 | Location | Phone, **opt-in per post/save** | Privacy. |
 | Local cache | Phone (SwiftData + disk cache) | Fast scrolling, offline viewing. Disposable. |
-| Takeout | **Both**: server zip (posts, comments, media, highlights) + phone's moments archive, packed into one zip on the phone (M6.2) | Each side exports what only it has. |
+| Takeout | **Both**: server zip (posts, comments, media, public moments) + phone's moments archive, packed into one zip on the phone (M6.2) | Each side exports what only it has. |
 
 The server stays small (one process + SQLite + a media folder = trivial backups). Privacy decisions happen on the device, where the user makes them.
 
@@ -66,7 +66,7 @@ docs/PLAN.md, docs/JOURNAL.md
 - `moments(id, senderId, backPath, frontPath, caption?, createdAt, expiresAt)` + `moment_recipients(momentId, userId, viewedAt?)`
 - `streaks(userA, userB, count, lastDay)`
 - `memory_backups(id = archive ID, ownerId, takenAt, caption?, recipientNames, layout…, lat?, lon?, placeName?)`; files in `data/media/memories/{ownerId}/{id}/` (owner-only, M6.4)
-- `highlights(id, ownerId, title, coverItemId?, createdAt)` + `highlight_items(id, highlightId, sourceId, caption?, takenAt)`; files in `data/media/highlights/{itemId}/`
+- `public_moments(id = archive ID, ownerId, caption?, takenAt, lat?, lon?, placeName?)`; files in `data/media/public-moments/{id}/` (composite + thumb). Replaced `highlights` + `highlight_items` in M10b
 - `events(id, userId, type, refId, createdAt)` (notification inbox)
 
 **Media:** `data/media/{posts|moments}/{uuid}/…`. GPS is stripped unless the author opted in.
@@ -98,7 +98,7 @@ docs/PLAN.md, docs/JOURNAL.md
 **Takeout:**
 - Server: `POST /api/takeout` → a background job builds a zip with your post media (caption and location embedded via exiftool) plus `posts.json`, `comments.json` and `reactions.json`.
 - App: Settings → "Export my Moments" → zip of the local archive via the share sheet.
-- From M6.2: a single "Download my data" — the app downloads the server zip (now also with your highlights) and packs it together with its Memories archive (`moments/`) into one zip for the share sheet. The server zip stays nested because iOS can't unzip.
+- From M6.2: a single "Download my data" — the app downloads the server zip (now also with your highlights; public moments since M10b) and packs it together with its Memories archive (`moments/`) into one zip for the share sheet. The server zip stays nested because iOS can't unzip.
 
 ---
 
@@ -259,15 +259,46 @@ Nobody used the Instagram half (feed, posts, profiles). The app becomes moments-
 - [x] Friends: friends icon bar on top (you first, then friends, then **+** to add friends). Tapping an icon filters the feed to that person, tapping again shows everyone. Below: the public-moments feed (empty state until M10b)
 - [x] Journal = Memories as its own tab; Settings = its own tab, with Edit profile at the top
 
-**M10b — Public moments (replace Highlights)**
-- [ ] "Keep public" in the send step and "Make public / private" on a moment in Journal; uploads from the archive like Highlights do today
-- [ ] Visible to **friends only**, and only **24h after it was taken** (no spoiling a live moment); can't be saved by viewers
-- [ ] Server: public moments table + `GET /api/feed?user=&before=` (newest first, paginated); existing Highlight items are migrated into public moments; Highlight endpoints removed afterwards
-- [ ] Takeout includes public moments instead of Highlights
+**M10.1 — Version gate (ships in the same build as M10b)**
+Old builds must never meet a server that changed under them and half-break; they get a clear "please update" instead.
+- [ ] App sends its build number with every request (`X-Frndstr-Build`, from `CFBundleVersion`; header name in `FrndstrAPI`)
+- [ ] Server: minimum client build, set in the admin dashboard (default: off/0). Requests from older builds (or without the header, once a minimum is set) get `426 Upgrade Required` with a short message; `/api/health` stays open
+- [ ] App: on 426, a full-screen "Please update Frndstr in TestFlight" screen (no half-loaded tabs). On launch, `/api/health`'s `apiVersion` is checked too: if the server is older than the app needs, show "Your server needs an update"
+- [ ] Compatibility rules, written into this plan's Decisions: only additive changes; new fields optional; never rename a field; removed endpoints stay for one release (until everyone is past the minimum build)
+- [ ] `CodingTests`: fixtures of today's JSON, so a breaking DTO change fails a test
+- **Done when:** with the minimum build set above the installed one, the app shows the update screen; lowering it lets the app work normally again.
+- **Rollout:** M10b + M10.1 go out together as one last unprotected update (decided 2026-12-19: few users, they update quickly; builds ≤ 6 may show errors on Highlights until updated). Right after, set the minimum build to that build. From then on: ship the app first, wait until everyone has updated, raise the minimum build, and only then deploy server changes that remove or change endpoints (e.g. posts in M10c).
+
+**M10b — Public moments (replace Highlights)** ✅ (2026-12-19)
+- [x] "Keep public" in the send step and "Make public / private" on a moment in Journal; uploads from the archive like Highlights do today
+- [x] Visible to **friends only**, and only **24h after it was taken** (no spoiling a live moment); can't be saved by viewers
+- [x] Server: public moments table + `GET /api/feed?user=&before=` (newest first, paginated); existing Highlight items are migrated into public moments; Highlight endpoints removed (one last unprotected change, see M10.1 rollout)
+- [x] Takeout includes public moments instead of Highlights
+  - Verified by tests (server: friends only, 24h rule incl. photos, pagination with ties, user filter, idempotent make public/private, Highlight migration, takeout, seed; app: archive lookup, old outbox entries; API: DTO round trip) and against the demo server with curl. Not yet checked by hand in the simulator.
+
+**M10.2 — Faster UI verification (next, right after M10b)**
+Checking UI by having an agent tap through the simulator takes minutes per check and breaks easily. Make it the last step before a TestFlight build, not the default.
+- [ ] Preview sample data (`PreviewData`: users, friends, live/locked moments, public moments, streaks) and `#Preview`s for the main states: Moments (empty / posted / locked friends), Friends (no friends / filter selected / feed with cards), Journal, Settings. Checked with `RenderPreview` in seconds, light + dark + large text
+- [ ] A few `ImageRenderer` snapshot tests in Swift Testing for fixed views (friends bar, public moment card, empty states), saved as PNG attachments
+- [ ] UI test target (XCUIAutomation) with a launch argument (`-uiTestDemoLogin`) that signs in to the demo server (`server/scripts/demo.sh`) and can open a given tab directly. Flows: 4 tabs visible → filter by a friend and back → open Add friends → Settings › Edit profile → open and close the camera
+- [ ] Note in this plan / CLAUDE.md how to verify: previews first, UI tests for flows, manual simulator tapping only before a TestFlight build
+- **Done when:** a layout change can be checked in under a minute, and the UI tests run green with `RunSomeTests`.
+
+**M10.3 — Reactions & comments on moments (before M10c)**
+The reactions and comments from the old feed move over to moments, so the social part isn't lost when posts go away.
+- [ ] On **live moments** (Moments tab: friends' moments and your own sent ones) and on **public moments** (Friends feed, Journal)
+- [ ] Same rules as posts had: one reaction per person (reacting again replaces it), the admin-managed reaction palette, no separate "like"; comments as a simple thread
+- [ ] Locked moments (you haven't posted today) can't be reacted to or commented on
+- [ ] Server: `moment_reactions` / `moment_comments` (one table each, pointing at a live or a public moment); endpoints like the post ones; events for the inbox so "Anna reacted to your moment" / "Ben commented" notifications work (Settings › Notifications switches reused)
+- [ ] Live moments: reactions and comments are deleted with the moment after 24h. If the moment is made public, they move with it and stay
+- [ ] App: reuse `CommentsView`, `ReactionsListView` and the reaction button from the feed (move them to a shared place, e.g. `Features/Social/`, so M10c can delete the rest of Feed); reaction + comment count on moment cards and in the story/memories players
+- [ ] Takeout: comments and reactions on your own public moments are included
+- [ ] Open questions (decide before building): who sees comments on a live moment — everyone it was sent to, or only the sender and the commenter? Can you comment on your own moment?
+- **Done when:** a friend reacts and comments on your moment, you get notified, and both show up on the moment; after 24h a private moment's comments are gone and a public one's are still there.
 
 **M10c — Cleanup**
-- [ ] App: delete Feed, Compose, Profile, Highlights, post endpoints/DTOs, "Share as a post" setting
-- [ ] Server: stop serving post creation, feed, comments and reactions; keep the post tables for takeout only and drop them later in their own migration
+- [ ] App: delete Feed, Compose, Profile, Highlights, post endpoints/DTOs, "Share as a post" setting (keep what M10.3 moved to `Features/Social/`)
+- [ ] Server: stop serving post creation, feed, comments and reactions on posts; keep the post tables for takeout only and drop them later in their own migration
 - [ ] README/PLAN: no more "family Instagram"
 
 ---
@@ -307,6 +338,7 @@ Nobody used the Instagram half (feed, posts, profiles). The app becomes moments-
 - Takeout (M8): own posts only; comments and reactions on them are included in posts.json.
 - Highlights (M6.2, 2026-09-28): the only moments the server keeps past 24h. The sender's phone uploads the moments they put in a highlight from its archive; everything else still expires. Visible to **friends only**, and each moment only **24h after it was taken** (while it's live it stays with its recipients; the owner sees everything, with a "friends see it in …" badge). Viewers **can't save** them, and they're part of the takeout.
 - Memories backup (M6.4, 2026-10-02): the server also keeps a **private, owner-only** copy of each sender's Memories. This doesn't change the core rule: recipients still lose access after 24h and can't save anything. It only means the sender's own copy no longer depends on one phone.
+- Public moments (M10b, 2026-12-19) replace Highlights: no named collections, just "keep this moment public", chosen in the send step (off by default) or later in Journal. Same rules as Highlights: **friends only**, visible **24h after it was taken** (the owner sees it right away with a "friends see it in …" badge), **no save** for viewers, part of the takeout. The server keeps **only the composite + thumbnail** (what friends saw), not the two separate photos: the Friends feed shows it like Journal does, not as a rearrangeable dual photo. The public moment's ID is the archive ID, so making one public twice is a no-op and Journal knows which ones are public. Existing Highlight items were migrated (each moment once), and the Highlight endpoints and app code are gone.
 - Takeout includes moments (M6.2, 2026-09-28): "Download my data" gives **one zip** with your posts, highlights **and your moments** (the server's zip nested next to the phone's Memories archive), instead of two separate exports.
 
 **Open (decide at the listed milestone)**

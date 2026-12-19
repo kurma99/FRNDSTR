@@ -12,9 +12,6 @@ struct ProfileView: View {
     @State private var friends = FriendsModel()
     @State private var showEditProfile = false
     @State private var showLiveMoments = false
-    @State private var highlights: [HighlightDTO] = []
-    @State private var playingHighlight: HighlightDTO?
-    @State private var editingHighlight: HighlightEditTarget?
     @State private var errorMessage: String?
 
     init(user: UserDTO) {
@@ -39,16 +36,6 @@ struct ProfileView: View {
                 header
                 actionButtons
                     .padding(.horizontal, 16)
-
-                if isCurrentUser || !highlights.isEmpty {
-                    HighlightsRow(highlights: highlights, isOwner: isCurrentUser) { highlight in
-                        playingHighlight = highlight
-                    } onNew: {
-                        editingHighlight = HighlightEditTarget(highlight: nil)
-                    } onEdit: { highlight in
-                        editingHighlight = HighlightEditTarget(highlight: highlight)
-                    }
-                }
 
                 LazyVGrid(columns: columns, spacing: 2) {
                     ForEach(model.posts) { post in
@@ -92,23 +79,6 @@ struct ProfileView: View {
         }
         .fullScreenCover(isPresented: $showLiveMoments) {
             LiveMomentsPlayer(moments: liveMoments, model: moments)
-        }
-        .fullScreenCover(item: $playingHighlight) { highlight in
-            HighlightPlayer(highlight: highlight)
-        }
-        .sheet(item: $editingHighlight) { target in
-            HighlightEditorView(highlight: target.highlight) { saved in
-                if let saved {
-                    // Edited ones stay in place; new ones go first (newest first, like the server).
-                    if let index = highlights.firstIndex(where: { $0.id == saved.id }) {
-                        highlights[index] = saved
-                    } else {
-                        highlights.insert(saved, at: 0)
-                    }
-                } else if let deleted = target.highlight {
-                    highlights.removeAll { $0.id == deleted.id }
-                }
-            }
         }
         .alert("Something went wrong", isPresented: Binding(
             get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
@@ -259,13 +229,11 @@ struct ProfileView: View {
         async let posts: Void = model.refresh(using: app)
         async let requests: Void = isCurrentUser ? friends.refresh(using: app) : ()
         async let live: Void = moments.refresh(using: app)
-        async let highlightList = try? client.highlights(of: user.id)
         do {
             profile = try await client.profile(user.id)
         } catch {
             app.handle(error)
         }
-        if let list = await highlightList { highlights = list }
         _ = await (posts, requests, live)
     }
 
@@ -280,12 +248,6 @@ struct ProfileView: View {
             }
         }
     }
-}
-
-/// Which highlight the editor sheet is for (`nil` = a new one).
-struct HighlightEditTarget: Identifiable {
-    let id = UUID()
-    let highlight: HighlightDTO?
 }
 
 /// Small count bubble for pending friend requests.

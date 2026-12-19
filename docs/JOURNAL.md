@@ -4,6 +4,26 @@ Newest entries on top. For each session: what was done, decisions made (and why)
 
 ---
 
+## 2026-12-19 — M10b: public moments replace Highlights
+
+**Done**
+- Server: `public_moments` (ID = the moment's archive ID) with `GET /api/feed?user=&before=&limit=` (newest first, cursor = last ID, compared in SQL like the post feed), `GET/POST /api/public-moments`, `DELETE /api/public-moments/:id`, photos at `/api/public-moments/:id/{image,thumb}`. Friends only; friends get each one 24h after it was taken, the owner right away. Takeout writes `public-moments/` + `public-moments.json`; account deletion and the dashboard storage know about them; the demo seed has 11 (two of Demo's, one of Anna's still live).
+- Migration `MoveHighlightsToPublicMoments`: every highlighted moment becomes a public moment (once, even if it was in several highlights), files are copied over, the place comes from the Memories backup when there is one, then the highlight tables and folder are dropped. Highlight endpoints, DTOs, `Highlights.swift` and the profile row are gone.
+- App: "Keep public" in the send step (off by default, travels with the outbox so offline moments go public once sent); "Make public / Make private" in Journal (detail and player) with a "Public" / "Friends see it in …" badge; Friends feed cards (avatar, name, date, place, composite, caption) with the person filter, paging on scroll and pull to refresh; your own cards can be made private from their "…" menu. Deleting a public memory makes it private too.
+- Tests: server `PublicMomentTests` (friends only, 24h rule incl. photos, pagination with equal times, user filter, idempotent public/private, migration), takeout and seed updated; app and API coding tests for the new pieces.
+
+**Decisions**
+- **Composite only, no dual photo on the server**: what friends saw is the composite, and that's what the Journal shows too. Keeping the two separate photos would double the storage for a rearrange gesture nobody needs in a feed, and migrated Highlights only had composites anyway.
+- **The archive ID is the public moment's ID**: making one public twice (retry, outbox plus Journal) is a no-op without extra bookkeeping, and Journal only needs the list of IDs to know what's public. Same approach as the Memories backup.
+- **The 24h rule is a query on `taken_at`**, not a stored "visible from" column: one source of truth; future dates are clamped to now on upload.
+- **Highlights are migrated, then dropped**: files are copied before the rows go in, so a failed migration can simply run again; the empty tables come back on revert. Highlight titles and covers are lost on purpose: there are no collections any more.
+- **"Keep public" is per moment and off by default**: it's a choice each time, not a setting.
+
+**Not checked yet**
+- The new screens weren't tapped through in the simulator (stopped on request); only build, unit/server tests and curl against the demo server.
+
+---
+
 ## 2026-10-02 — Full-image viewer, location source, two-photo moment posts
 
 **Done**

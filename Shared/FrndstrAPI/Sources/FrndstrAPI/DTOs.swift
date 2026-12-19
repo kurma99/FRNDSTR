@@ -491,87 +491,62 @@ public struct MomentsFeed: Codable, Sendable, Equatable {
     }
 }
 
-// MARK: - Highlights
+// MARK: - Public moments
 
-/// One moment inside a highlight. Only the composite (what friends saw) is kept on the server.
-public struct HighlightItemDTO: Codable, Sendable, Equatable, Hashable, Identifiable {
+/// A moment its sender keeps public. Friends see it in the Friends feed once its 24 hours are over
+/// (the owner right away); nobody else ever does, and viewers can't save it.
+public struct PublicMomentDTO: Codable, Sendable, Equatable, Hashable, Identifiable {
+    /// The moment's ID in the owner's on-device archive.
     public var id: UUID
-    /// The moment's ID in the sender's on-device archive, so the app knows what's already added.
-    public var sourceID: UUID
+    public var owner: UserDTO
     public var caption: String?
     /// When the moment was taken.
     public var takenAt: Date
+    public var location: PostLocation?
+    /// The composite, as the owner's friends saw it.
     public var imagePath: String
     public var thumbnailPath: String
 
-    public init(id: UUID, sourceID: UUID, caption: String?, takenAt: Date, imagePath: String, thumbnailPath: String) {
+    public init(id: UUID, owner: UserDTO, caption: String?, takenAt: Date, location: PostLocation?,
+                imagePath: String, thumbnailPath: String) {
         self.id = id
-        self.sourceID = sourceID
+        self.owner = owner
         self.caption = caption
         self.takenAt = takenAt
+        self.location = location
         self.imagePath = imagePath
         self.thumbnailPath = thumbnailPath
     }
 
     /// Friends only see it once the moment's own 24 hours are over (the owner always sees it).
-    public var visibleToFriendsFrom: Date { API.Highlights.visibleToFriendsFrom(takenAt: takenAt) }
+    public var visibleToFriendsFrom: Date { API.PublicMoments.visibleToFriendsFrom(takenAt: takenAt) }
 }
 
-/// A named collection of moments on someone's profile (like Instagram highlights).
-/// Friends only, and only moments older than 24 hours; viewers can't save them.
-public struct HighlightDTO: Codable, Sendable, Equatable, Hashable, Identifiable {
-    public var id: UUID
-    public var ownerID: UUID
-    public var title: String
-    /// The item whose thumbnail is the round cover; `nil` = the newest item.
-    public var coverItemID: UUID?
-    /// Oldest first.
-    public var items: [HighlightItemDTO]
-    public var createdAt: Date
+/// `GET /api/feed?user=&before=`: public moments, newest first.
+public struct PublicFeedPage: Codable, Sendable, Equatable {
+    public var items: [PublicMomentDTO]
+    /// Pass as `before` for the next page; `nil` = no more.
+    public var nextCursor: String?
 
-    public init(id: UUID, ownerID: UUID, title: String, coverItemID: UUID?, items: [HighlightItemDTO], createdAt: Date) {
-        self.id = id
-        self.ownerID = ownerID
-        self.title = title
-        self.coverItemID = coverItemID
+    public init(items: [PublicMomentDTO], nextCursor: String?) {
         self.items = items
-        self.createdAt = createdAt
-    }
-
-    public var cover: HighlightItemDTO? {
-        items.first { $0.id == coverItemID } ?? items.last
+        self.nextCursor = nextCursor
     }
 }
 
-public struct CreateHighlightRequest: Codable, Sendable, Equatable {
-    public var title: String
-
-    public init(title: String) {
-        self.title = title
-    }
-}
-
-/// Fields left `nil` stay unchanged.
-public struct UpdateHighlightRequest: Codable, Sendable, Equatable {
-    public var title: String?
-    public var coverItemID: UUID?
-
-    public init(title: String? = nil, coverItemID: UUID? = nil) {
-        self.title = title
-        self.coverItemID = coverItemID
-    }
-}
-
-/// JSON `payload` part of `POST /api/highlights/{id}/items` (next to the `image` and `thumbnail` JPEGs).
-public struct AddHighlightItemRequest: Codable, Sendable, Equatable {
-    public var sourceID: UUID
+/// JSON `payload` part of `POST /api/public-moments` (next to the `image` and `thumb` JPEGs).
+public struct MakePublicRequest: Codable, Sendable, Equatable {
+    /// The moment's ID in the owner's archive; it becomes the public moment's ID.
+    public var id: UUID
     public var caption: String?
     public var takenAt: Date
+    public var location: PostLocation?
 
-    public init(sourceID: UUID, caption: String?, takenAt: Date) {
-        self.sourceID = sourceID
+    public init(id: UUID, caption: String?, takenAt: Date, location: PostLocation?) {
+        self.id = id
         self.caption = caption
         self.takenAt = takenAt
+        self.location = location
     }
 }
 

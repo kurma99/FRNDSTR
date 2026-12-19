@@ -40,3 +40,14 @@ import Testing
     #expect(decoded == moment)
     #expect(decoded.location?.placeName == "Hamburg")
 }
+
+@Test func publicMomentRoundTripsAndShowsAfterItsLifetime() throws {
+    let user = UserDTO(id: UUID(), username: "anna", displayName: "Anna",
+                       createdAt: Date(timeIntervalSince1970: 1_700_000_000))
+    let moment = PublicMomentDTO(id: UUID(), owner: user, caption: "Am Meer", takenAt: user.createdAt,
+                                 location: PostLocation(latitude: 54.3, longitude: 10.1, placeName: "Kiel"),
+                                 imagePath: "/i", thumbnailPath: "/t")
+    let page = PublicFeedPage(items: [moment], nextCursor: moment.id.uuidString)
+    #expect(try API.makeDecoder().decode(PublicFeedPage.self, from: API.makeEncoder().encode(page)) == page)
+    #expect(moment.visibleToFriendsFrom == user.createdAt.addingTimeInterval(API.Moments.lifetime))
+}

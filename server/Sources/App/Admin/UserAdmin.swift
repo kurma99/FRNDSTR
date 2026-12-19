@@ -30,7 +30,7 @@ enum UserAdmin {
     }
 
     /// Removes the account and everything it owns: posts and their media files, uploads, moments,
-    /// highlights, the Memories backup, avatar, comments, reactions, friendships, sessions and notifications.
+    /// public moments, the Memories backup, avatar, comments, reactions, friendships, sessions and notifications.
     static func delete(_ user: User, app: Application) async throws {
         let userID = try user.requireID()
         let db = app.db
@@ -39,9 +39,7 @@ enum UserAdmin {
         let mediaIDs = try await PostMedia.query(on: db).filter(\.$owner.$id == userID).all().compactMap(\.id)
         let momentIDs = try await Moment.query(on: db).filter(\.$sender.$id == userID).all().compactMap(\.id)
         let postIDs = try await Post.query(on: db).filter(\.$author.$id == userID).all().compactMap(\.id)
-        let highlightIDs = try await Highlight.query(on: db).filter(\.$owner.$id == userID).all().compactMap(\.id)
-        let highlightItemIDs = highlightIDs.isEmpty ? [] :
-            try await HighlightItem.query(on: db).filter(\.$highlight.$id ~~ highlightIDs).all().compactMap(\.id)
+        let publicMomentIDs = try await PublicMoment.query(on: db).filter(\.$owner.$id == userID).all().compactMap(\.id)
 
         try await db.transaction { db in
             // Explicit deletes (not only FK cascades) so this works regardless of SQLite FK settings.
@@ -61,10 +59,7 @@ enum UserAdmin {
             try await MomentDay.query(on: db)
                 .group(.or) { $0.filter(\.$senderID == userID).filter(\.$recipientID == userID) }
                 .delete()
-            if !highlightIDs.isEmpty {
-                try await HighlightItem.query(on: db).filter(\.$highlight.$id ~~ highlightIDs).delete()
-            }
-            try await Highlight.query(on: db).filter(\.$owner.$id == userID).delete()
+            try await PublicMoment.query(on: db).filter(\.$owner.$id == userID).delete()
             try await MemoryBackup.query(on: db).filter(\.$owner.$id == userID).delete()
             try await Friendship.query(on: db)
                 .group(.or) { $0.filter(\.$requester.$id == userID).filter(\.$addressee.$id == userID) }
@@ -78,7 +73,7 @@ enum UserAdmin {
 
         for id in mediaIDs { try? FileManager.default.removeItem(atPath: "\(mediaDir)/\(id.uuidString)") }
         for id in momentIDs { try? FileManager.default.removeItem(atPath: Moment.directory(for: id, in: app)) }
-        for id in highlightItemIDs { try? FileManager.default.removeItem(atPath: HighlightItem.directory(for: id, in: app)) }
+        for id in publicMomentIDs { try? FileManager.default.removeItem(atPath: PublicMoment.directory(for: id, in: app)) }
         try? FileManager.default.removeItem(atPath: "\(mediaDir)/avatars/\(userID.uuidString)")
         try? FileManager.default.removeItem(atPath: MemoryBackup.ownerDirectory(userID, in: app))
     }

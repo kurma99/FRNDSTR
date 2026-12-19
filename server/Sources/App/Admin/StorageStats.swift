@@ -65,9 +65,9 @@ struct StorageStats: Content {
 
         let momentsFolder = directoryUsage("\(mediaDir)/moments")
         let avatarsFolder = directoryUsage("\(mediaDir)/avatars")
-        let highlightsFolder = directoryUsage("\(mediaDir)/highlights")
-        let highlights = Bucket(label: "Highlights (kept moments)", count: try await HighlightItem.query(on: db).count(),
-                                bytes: highlightsFolder.bytes, size: "")
+        let publicFolder = directoryUsage(PublicMoment.directoryRoot(mediaDir))
+        let publicMoments = Bucket(label: "Public moments (kept for friends)", count: try await PublicMoment.query(on: db).count(),
+                                   bytes: publicFolder.bytes, size: "")
         let memoriesFolder = directoryUsage("\(mediaDir)/memories")
         let memories = Bucket(label: "Memories backups (private)", count: try await MemoryBackup.query(on: db).count(),
                               bytes: memoriesFolder.bytes, size: "")
@@ -76,7 +76,7 @@ struct StorageStats: Content {
         let database = Bucket(label: "Database", count: 1,
                               bytes: fileSize(app.appConfig.databasePath) + fileSize(app.appConfig.databasePath + "-wal"), size: "")
 
-        var buckets = [originals, display, thumbs, moments, highlights, memories, avatars, database]
+        var buckets = [originals, display, thumbs, moments, publicMoments, memories, avatars, database]
         for index in buckets.indices { buckets[index].size = formatBytes(buckets[index].bytes) }
         let total = buckets.reduce(Int64(0)) { $0 + $1.bytes }
 

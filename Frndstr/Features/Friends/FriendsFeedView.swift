@@ -10,6 +10,7 @@ struct FriendsFeedView: View {
     @Environment(AppModel.self) private var app
     /// Whose public moments the feed shows; nil = everyone.
     @State private var filter: UUID?
+    @State private var feedModel = PublicFeedModel()
 
     private var filteredUser: UserDTO? {
         guard let filter else { return nil }
@@ -37,8 +38,13 @@ struct FriendsFeedView: View {
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
-            .refreshable { await friends.refresh(using: app) }
+            .refreshable {
+                async let people: Void = friends.refresh(using: app)
+                await feedModel.refresh(using: app)
+                await people
+            }
             .task { await friends.refresh(using: app) }
+            .task(id: filter) { await feedModel.show(user: filter, using: app) }
             .frndstrDestinations()
         }
     }
@@ -100,8 +106,37 @@ struct FriendsFeedView: View {
 
     // MARK: Feed
 
-    /// Public moments arrive in M10b; until then the feed explains what will show up here.
+    @ViewBuilder
     private var feed: some View {
+        if !feedModel.items.isEmpty {
+            LazyVStack(spacing: 28) {
+                ForEach(feedModel.items) { moment in
+                    PublicMomentCard(moment: moment, isOwn: moment.owner.id == app.currentUser?.id) {
+                        feedModel.remove(moment.id)
+                    }
+                    .onAppear {
+                        if moment.id == feedModel.items.last?.id {
+                            Task { await feedModel.loadMore(using: app) }
+                        }
+                    }
+                }
+                if feedModel.isLoading {
+                    ProgressView().padding()
+                }
+            }
+            .padding(.horizontal, 16)
+        } else if !feedModel.hasLoaded {
+            ProgressView().padding(.top, 60)
+        } else if let error = feedModel.errorMessage {
+            ContentUnavailableView("Couldn't load", systemImage: "wifi.exclamationmark", description: Text(error))
+                .padding(.top, 40)
+        } else {
+            emptyState
+        }
+    }
+
+    /// Nothing public (yet) for everyone, or for the selected person.
+    private var emptyState: some View {
         Group {
             if let user = filteredUser {
                 ContentUnavailableView(
@@ -118,5 +153,95 @@ struct FriendsFeedView: View {
             }
         }
         .padding(.top, 40)
+    }
+}
+
+/// One public moment: who, when and where, the photo as their friends saw it, and the caption.
+/// Viewers get no save or share action. Your own also show when friends get to see them,
+/// and can be made private again.
+struct PublicMomentCard: View {
+    let moment: PublicMomentDTO
+    let isOwn: Bool
+    var onMadePrivate: () -> Void
+
+    @Environment(AppModel.self) private var app
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header
+            RemoteImage(path: moment.imagePath)
+                .aspectRatio(3 / 4, contentMode: .fit)
+                .clipShape(.rect(cornerRadius: 24))
+                .overlay(alignment: .topLeading) {
+                    if isOwn {
+                        PublicBadge(takenAt: moment.takenAt).padding(12)
+                    }
+                }
+                .accessibilityElement()
+                .accessibilityLabel(moment.caption ?? String(localized: "Moment"))
+                .accessibilityAddTraits(.isImage)
+            if let caption = moment.caption {
+                Text(caption).font(.body)
+            }
+        }
+        .alert("Couldn't make it private", isPresented: Binding(
+            get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
+        .accessibilityIdentifier("publicMomentCard")
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 10) {
+                AvatarView(user: moment.owner, size: 38, showsRing: false)
+                info
+            }
+            .accessibilityElement(children: .combine)
+            Spacer()
+            if isOwn {
+                Menu {
+                    PublicToggleButton(isPublic: true, action: makePrivate)
+                } label: {
+                    Label("More", systemImage: "ellipsis")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 32, height: 32)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+            }
+        }
+    }
+
+    private var info: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(isOwn ? String(localized: "You") : moment.owner.displayName)
+                .font(.headline)
+            HStack(spacing: 4) {
+                Text(moment.takenAt, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
+                if let place = moment.location?.placeName {
+                    Text("·")
+                    Text(place).lineLimit(1)
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private func makePrivate() {
+        Task {
+            do {
+                try await PublicMoments.shared.makePrivate(moment.id, using: app)
+                onMadePrivate()
+            } catch {
+                app.handle(error)
+                errorMessage = error.localizedDescription
+            }
+        }
     }
 }

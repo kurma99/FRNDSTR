@@ -23,9 +23,9 @@ you run yourself with one `docker compose up`.
   hours. Today's moments from friends stay locked until you've shared your own. Friendship streaks,
   a shared daily "moment time", a stories row, pinch to resize the small photo.
 - **Memories**: your own moments stay on *your* iPhone as a calendar you can play back.
-- **Highlights**: pick moments for your profile; your friends see them once each moment's 24 hours are over.
+- **Public moments**: keep a moment public and your friends see it in the Friends feed once its 24 hours are over.
 - **Save to Photos** with caption, place and date written into the file (you're asked first).
-- **Takeout**: one zip with all your posts, highlights and moments.
+- **Takeout**: one zip with all your posts, public moments and moments.
 - **Admin dashboard** in the browser: first-run setup, people, invite codes, storage, settings.
 - **Private by design**: invite-only, no analytics, no third-party services. The app only talks to
   the server address you type in.

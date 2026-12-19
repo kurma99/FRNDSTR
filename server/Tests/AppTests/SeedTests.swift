@@ -34,6 +34,10 @@ struct SeedTests {
             #expect(posts.allSatisfy { !$0.media.isEmpty })
             let moments = try await get(API.Path.moments, as: MomentsFeed.self)
             #expect(moments.received.count == 3 && !moments.hasPostedToday)
+            // Demo's own 2 public moments plus friends' ones that are over (Anna's newest is still live).
+            let publicMoments = try await get("\(API.Path.feed)?limit=30", as: PublicFeedPage.self).items
+            #expect(publicMoments.count == 10)
+            #expect(publicMoments.filter { $0.owner.username == "demo" }.count == 2)
         }
     }
 }

@@ -54,6 +54,8 @@ struct ShareOptions {
     var audience: MomentSettings.Audience
     var selected: Set<UUID>
     var shareAsPost: Bool
+    /// Off for every new moment: keeping one public is a choice made each time.
+    var keepPublic = false
     var saveToPhotos: Bool
     var addLocation: Bool
 
@@ -264,6 +266,17 @@ struct MomentSendView: View {
             .padding(.vertical, 10)
             .accessibilityIdentifier("sharePostToggle")
             Divider()
+            Toggle(isOn: $options.keepPublic) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Keep public")
+                    Text("All your friends see it in Friends, 24 hours after you took it. They can't save it. You can make it private again in Journal.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 10)
+            .accessibilityIdentifier("keepPublicToggle")
+            Divider()
             Toggle(isOn: $options.saveToPhotos) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Save to my Photos")
@@ -345,6 +358,7 @@ struct MomentSendView: View {
                 let result = try await model.send(moment, id: momentID, takenAt: takenAt, to: recipients,
                                                   allFriends: options.audience == .allFriends && !isJustForMe,
                                                   location: place, shareAsPost: options.shareAsPost,
+                                                  keepPublic: options.keepPublic,
                                                   saveToPhotos: options.saveToPhotos, using: app)
                 if result.warnings.isEmpty && !result.queued {
                     dismiss()

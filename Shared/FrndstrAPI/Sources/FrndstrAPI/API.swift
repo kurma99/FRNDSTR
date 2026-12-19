@@ -22,7 +22,8 @@ public enum API {
         public static let momentTime = "/api/moment-time"
         public static let takeout = "/api/takeout"
         public static let streaks = "/api/streaks"
-        public static let highlights = "/api/highlights"
+        public static let feed = "/api/feed"
+        public static let publicMoments = "/api/public-moments"
         public static let memories = "/api/memories"
 
         public static func post(_ id: UUID) -> String { "\(posts)/\(id.uuidString)" }
@@ -33,10 +34,10 @@ public enum API {
         public static func user(_ id: UUID) -> String { "\(users)/\(id.uuidString)" }
         public static func friend(_ userID: UUID) -> String { "\(friends)/\(userID.uuidString)" }
         public static func moment(_ id: UUID) -> String { "\(moments)/\(id.uuidString)" }
-        public static func highlights(of userID: UUID) -> String { "\(user(userID))/highlights" }
-        public static func highlight(_ id: UUID) -> String { "\(highlights)/\(id.uuidString)" }
-        public static func highlightItems(_ id: UUID) -> String { "\(highlight(id))/items" }
-        public static func highlightItem(_ id: UUID, _ itemID: UUID) -> String { "\(highlightItems(id))/\(itemID.uuidString)" }
+        /// A public moment; its ID is the moment's ID in the owner's archive.
+        public static func publicMoment(_ id: UUID) -> String { "\(publicMoments)/\(id.uuidString)" }
+        /// `variant`: one of `API.PublicMoments.variants`.
+        public static func publicMomentFile(_ id: UUID, _ variant: String) -> String { "\(publicMoment(id))/\(variant)" }
         public static func memory(_ id: UUID) -> String { "\(memories)/\(id.uuidString)" }
         /// `variant`: one of `API.Memories.variants`.
         public static func memoryFile(_ id: UUID, _ variant: String) -> String { "\(memory(id))/\(variant)" }
@@ -52,14 +53,15 @@ public enum API {
         public static let maxCaptionLength = 200
     }
 
-    /// Named collections of the sender's own moments, kept on the server and shown on their profile.
-    public enum Highlights {
-        public static let maxTitleLength = 40
-        public static let maxItems = 100
+    /// Moments the sender keeps public: kept on the server, shown to their friends in the Friends feed.
+    public enum PublicMoments {
         public static let maxPhotoBytes = 10 * 1024 * 1024
         public static let maxThumbnailBytes = 1024 * 1024
+        /// Files kept per public moment: the composite and its thumbnail.
+        public static let variants = ["image", "thumb"]
+        public static let pageSize = 12
 
-        /// A highlighted moment stays private to its recipients for its normal lifetime;
+        /// A public moment stays with its recipients for its normal lifetime, so it never spoils a live one;
         /// after that all the owner's friends can see it.
         public static func visibleToFriendsFrom(takenAt: Date) -> Date {
             takenAt.addingTimeInterval(Moments.lifetime)

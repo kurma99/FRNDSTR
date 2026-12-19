@@ -107,14 +107,15 @@ The data comes from `./App seed`, which only runs on a server without accounts.
 | GET | `/api/inbox?since=` | notification events |
 | GET | `/api/moment-time` | today's and tomorrow's shared moment time |
 | GET | `/api/streaks` | streaks with each friend |
-| GET | `/api/users/:id/highlights` | friends only; moments show 24h after they were taken |
-| POST/PATCH/DELETE | `/api/highlights`, `/api/highlights/:id` | create `{title}` / rename, set cover / delete |
-| POST/DELETE | `/api/highlights/:id/items[/:itemID]` | multipart `image`, `thumbnail`, `payload` / remove |
-| GET | `/api/highlights/:id/items/:itemID/{image,thumb}` | owner or friend |
+| GET | `/api/feed?user=&before=&limit=` | public moments, newest first: your own, and friends' once 24h after they were taken |
+| GET | `/api/public-moments` | archive IDs of your own public moments |
+| POST | `/api/public-moments` | make public: multipart `image`, `thumb`, `payload` (`MakePublicRequest`); repeat = no-op |
+| DELETE | `/api/public-moments/:id` | make private again (deletes the server copy) |
+| GET | `/api/public-moments/:id/{image,thumb}` | owner, or friends after 24h |
 | GET | `/api/memories` | your own Memories backup (owner only) |
 | POST | `/api/memories` | multipart `back`, `front`, `composite`, `thumb`, `payload` (`MemoryDTO`); same ID again = no-op |
 | GET/DELETE | `/api/memories/:id[/{back,front,composite,thumb}]` | owner only |
-| GET | `/api/takeout` | zip of your own posts (+ comments/reactions) and highlights |
+| GET | `/api/takeout` | zip of your own posts (+ comments/reactions) and public moments |
 
 All endpoints except health/register/login need `Authorization: Bearer <token>`.
 DTOs live in the shared `FrndstrAPI` package (`../Shared/FrndstrAPI`).

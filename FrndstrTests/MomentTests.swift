@@ -129,6 +129,23 @@ private func solidImage(_ color: UIColor, size: CGSize) -> UIImage {
         #expect(all[1].location == nil)
     }
 
+    /// The outbox looks up one moment to make it public once it's sent; entries from before "Keep public" still load.
+    @Test func singleMomentLoadsAndOldOutboxEntriesStayPrivate() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "archive-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let archive = MomentArchive(root: root)
+        let moment = ArchivedMoment(id: UUID(), createdAt: Date(timeIntervalSince1970: 2_000), caption: "Hi", recipientNames: [])
+        try archive.save(moment, back: Data([1]), front: Data([2]), composite: Data([3]))
+        #expect(archive.moment(moment.id) == moment)
+        #expect(archive.moment(UUID()) == nil)
+
+        let old = try API.makeDecoder().decode(OutboxEntry.self, from: Data(#"""
+            {"id":"\#(UUID().uuidString)","takenAt":"1970-01-01T00:16:40Z","layout":{"insetCorner":"topLeading","swapped":false},
+             "allFriends":true,"recipientIDs":[],"recipientNames":[],"shareAsPost":false}
+            """#.utf8))
+        #expect(old.keepPublic == nil)
+    }
+
     @Test func backupCopyMatchesTheArchiveEntry() throws {
         let root = FileManager.default.temporaryDirectory.appending(path: "archive-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -289,16 +306,5 @@ private func solidImage(_ color: UIColor, size: CGSize) -> UIImage {
         let properties = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
         let iptc = properties[kCGImagePropertyIPTCDictionary] as? [CFString: Any]
         #expect(iptc?[kCGImagePropertyIPTCCaptionAbstract] as? String == "Am See")
-    }
-
-    @Test func highlightCoverFallsBackToNewest() {
-        let items = (0..<3).map { index in
-            HighlightItemDTO(id: UUID(), sourceID: UUID(), caption: nil, takenAt: Date(timeIntervalSince1970: Double(index)),
-                             imagePath: "/i\(index)", thumbnailPath: "/t\(index)")
-        }
-        var highlight = HighlightDTO(id: UUID(), ownerID: UUID(), title: "x", coverItemID: nil, items: items, createdAt: .now)
-        #expect(highlight.cover == items.last)
-        highlight.coverItemID = items[0].id
-        #expect(highlight.cover == items[0])
     }
 }

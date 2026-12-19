@@ -77,7 +77,7 @@ final class MomentsModel {
     /// first), which the server only publishes once the moment has expired.
     /// `id` stays the same for every retry of one moment, so neither Memories nor the server get copies.
     func send(_ moment: EditedMoment, id: UUID, takenAt: Date, to recipients: [UserDTO], allFriends: Bool,
-              location: PostLocation?, shareAsPost: Bool, saveToPhotos: Bool,
+              location: PostLocation?, shareAsPost: Bool, keepPublic: Bool, saveToPhotos: Bool,
               using app: AppModel) async throws -> SendResult {
         guard let me = app.currentUser else { throw APIError.invalidResponse }
         let caption = moment.caption.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -97,7 +97,7 @@ final class MomentsModel {
         try MomentOutbox.shared.enqueue(OutboxEntry(
             id: id, takenAt: takenAt, caption: caption.isEmpty ? nil : caption, layout: moment.layout,
             allFriends: allFriends, recipientIDs: recipients.map(\.id), recipientNames: recipients.map(\.displayName),
-            location: location, shareAsPost: shareAsPost), back: files.back, front: files.front, for: me.id)
+            location: location, shareAsPost: shareAsPost, keepPublic: keepPublic), back: files.back, front: files.front, for: me.id)
         let arrived = try await MomentOutbox.shared.sendNow(id, using: app)
 
         if saveToPhotos {

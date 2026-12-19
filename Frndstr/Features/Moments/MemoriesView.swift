@@ -52,8 +52,10 @@ struct MemoriesView: View {
         .task {
             // Brings back memories this iPhone doesn't have yet (new phone, reinstall).
             isRestoring = true
+            async let publicIDs: Void = PublicMoments.shared.refresh(using: app)
             if await MemoryBackup.shared.sync(using: app, force: true) > 0 { memories = archive?.all() ?? [] }
             isRestoring = false
+            await publicIDs
         }
         .toolbar {
             if isRestoring {
@@ -198,6 +200,8 @@ struct MemoryDetailView: View {
     @State private var status: String?
     @State private var confirmDelete = false
 
+    private var isPublic: Bool { PublicMoments.shared.isPublic(memory.id) }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -219,6 +223,9 @@ struct MemoryDetailView: View {
                         Text("Sent to \(memory.recipientNames.formatted(.list(type: .and)))")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
+                    if isPublic {
+                        PublicBadge(takenAt: memory.createdAt)
+                    }
                     if let status {
                         Text(status).font(.subheadline.weight(.medium))
                     }
@@ -237,6 +244,10 @@ struct MemoryDetailView: View {
                         Button("Save both photos separately", systemImage: "square.and.arrow.down.on.square") {
                             save(separately: true)
                         }
+                        PublicToggleButton(isPublic: isPublic) {
+                            Task { status = await PublicMoments.shared.toggle(memory, archive: archive, using: app) }
+                        }
+                        .disabled(PublicMoments.shared.pending.contains(memory.id))
                         Button("Delete memory", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     } label: {
                         Label("More", systemImage: "ellipsis")
@@ -261,10 +272,13 @@ struct MemoryDetailView: View {
 }
 
 extension MomentArchive {
-    /// Removes a memory from this iPhone and from the server backup.
+    /// Removes a memory from this iPhone and from the server backup; a public one becomes private first.
     func deleteEverywhere(_ memory: ArchivedMoment, using app: AppModel) {
         try? delete(memory.id)
         MemoryBackup.shared.delete(memory.id, using: app)
+        if PublicMoments.shared.isPublic(memory.id) {
+            Task { try? await PublicMoments.shared.makePrivate(memory.id, using: app) }
+        }
     }
 
     /// Saves the composite to Photos, or `separately` both photos uncropped (the big one first);
@@ -281,6 +295,47 @@ extension MomentArchive {
         } catch {
             return error.localizedDescription
         }
+    }
+}
+
+// MARK: - Public
+
+/// "Make public" / "Make private" for one of your moments.
+struct PublicToggleButton: View {
+    let isPublic: Bool
+    var action: () -> Void
+
+    var body: some View {
+        Button(isPublic ? "Make private" : "Make public", systemImage: isPublic ? "lock" : "person.2", action: action)
+            .accessibilityIdentifier("togglePublicButton")
+    }
+}
+
+/// On your own public moments: "Public", or while it's still live "Friends see it in 5 hr".
+struct PublicBadge: View {
+    let takenAt: Date
+
+    private var visibleFrom: Date { API.PublicMoments.visibleToFriendsFrom(takenAt: takenAt) }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            Group {
+                if visibleFrom > context.date {
+                    Label {
+                        Text("Friends see it \(visibleFrom, format: .relative(presentation: .named))")
+                    } icon: {
+                        Image(systemName: "eye.slash")
+                    }
+                } else {
+                    Label("Public", systemImage: "person.2")
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .glassEffect(.regular, in: .capsule)
+        }
+        .accessibilityIdentifier("publicBadge")
     }
 }
 

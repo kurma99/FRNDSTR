@@ -4,7 +4,7 @@ import Vapor
 
 /// Builds a zip of everything a user posted: the media files (photos get caption, location and date
 /// written into them when exiftool is available) plus `posts.json` with the comments and reactions,
-/// and their highlights. The app adds the moments from the phone's archive under `moments/`.
+/// and their public moments. The app adds the moments from the phone's archive under `moments/`.
 enum Takeout {
     struct ExportedComment: Codable { var author: String; var text: String; var createdAt: Date }
     struct ExportedReaction: Codable { var user: String; var emoji: String }
@@ -18,12 +18,12 @@ enum Takeout {
         var comments: [ExportedComment]
         var reactions: [ExportedReaction]
     }
-    struct ExportedHighlight: Codable {
-        var title: String
-        var createdAt: Date
-        var moments: [ExportedHighlightMoment]
+    struct ExportedPublicMoment: Codable {
+        var file: String
+        var caption: String?
+        var takenAt: Date
+        var location: PostLocation?
     }
-    struct ExportedHighlightMoment: Codable { var file: String; var caption: String?; var takenAt: Date }
     struct Profile: Codable {
         var username: String
         var displayName: String
@@ -92,12 +92,12 @@ enum Takeout {
             ))
         }
 
-        let highlights = try await exportHighlights(of: userID, to: root, app: app, folderFormat: folderFormat)
+        let publicMoments = try await exportPublicMoments(of: userID, to: root, app: app, folderFormat: folderFormat)
 
         let encoder = API.makeEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(exported).write(to: root.appendingPathComponent("posts.json"))
-        try encoder.encode(highlights).write(to: root.appendingPathComponent("highlights.json"))
+        try encoder.encode(publicMoments).write(to: root.appendingPathComponent("public-moments.json"))
         try encoder.encode(Profile(username: user.username, displayName: user.displayName, joined: user.createdAt,
                                    exportedAt: .now, server: config.instanceName))
             .write(to: root.appendingPathComponent("profile.json"))
@@ -108,8 +108,9 @@ enum Takeout {
                       Photos have the caption, location and date written into them, so apps
                       like Apple Photos show them.
         posts.json    every post with caption, dates, location, comments and reactions.
-        highlights/   one folder per highlight with its moments (the photo your friends saw).
-        highlights.json  every highlight with its moments' captions and dates.
+        public-moments/      the moments you keep public (the photo your friends see), with
+                             caption, place and date written into them.
+        public-moments.json  every public moment with its caption, date and place.
         profile.json  your account details.
         moments/      your moments from your iPhone's archive (added by the app; missing if you
                       downloaded this zip another way).
@@ -122,38 +123,27 @@ enum Takeout {
         return zipPath
     }
 
-    /// Copies each highlight's composites into `highlights/<title>/` (dated names, caption and date embedded).
-    private static func exportHighlights(of userID: UUID, to root: URL, app: Application,
-                                         folderFormat: DateFormatter) async throws -> [ExportedHighlight] {
+    /// Copies each public moment's composite into `public-moments/` (dated names, caption, place and date embedded).
+    private static func exportPublicMoments(of userID: UUID, to root: URL, app: Application,
+                                            folderFormat: DateFormatter) async throws -> [ExportedPublicMoment] {
         let config = app.appConfig
-        let highlights = try await Highlight.query(on: app.db)
-            .filter(\.$owner.$id == userID).with(\.$items).sort(\.$createdAt, .ascending).all()
-        var exported: [ExportedHighlight] = []
-        var usedNames = Set<String>()
-        for highlight in highlights {
-            // File-system safe, unique folder name.
-            var name = String(highlight.title.map { "/\\:".contains($0) ? "-" : $0 }).trimmingCharacters(in: .whitespaces)
-            if name.isEmpty || name.hasPrefix(".") { name = "Highlight" }
-            var unique = name, counter = 2
-            while !usedNames.insert(unique.lowercased()).inserted { unique = "\(name) \(counter)"; counter += 1 }
-
-            let folder = root.appendingPathComponent("highlights").appendingPathComponent(unique)
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            var moments: [ExportedHighlightMoment] = []
-            for item in highlight.items.sorted(by: { $0.takenAt < $1.takenAt }) {
-                guard let itemID = item.id else { continue }
-                let fileName = "\(folderFormat.string(from: item.takenAt))_\(itemID.uuidString.prefix(8)).jpg"
-                let target = folder.appendingPathComponent(fileName)
-                guard (try? FileManager.default.copyItem(atPath: "\(HighlightItem.directory(for: itemID, in: app))/image.jpg",
-                                                         toPath: target.path)) != nil else { continue }
-                if let exiftool = config.exiftoolPath {
-                    try? await embedMetadata(exiftool: exiftool, file: target.path, caption: item.caption,
-                                             location: nil, date: item.takenAt, timeZone: config.timeZone)
-                }
-                moments.append(ExportedHighlightMoment(file: "highlights/\(unique)/\(fileName)", caption: item.caption,
-                                                       takenAt: item.takenAt))
+        let moments = try await PublicMoment.query(on: app.db)
+            .filter(\.$owner.$id == userID).sort(\.$takenAt, .ascending).all()
+        let folder = root.appendingPathComponent("public-moments")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var exported: [ExportedPublicMoment] = []
+        for moment in moments {
+            let id = try moment.requireID()
+            let fileName = "\(folderFormat.string(from: moment.takenAt))_\(id.uuidString.prefix(8)).jpg"
+            let target = folder.appendingPathComponent(fileName)
+            guard (try? FileManager.default.copyItem(atPath: "\(PublicMoment.directory(for: id, in: app))/image.jpg",
+                                                     toPath: target.path)) != nil else { continue }
+            if let exiftool = config.exiftoolPath {
+                try? await embedMetadata(exiftool: exiftool, file: target.path, caption: moment.caption,
+                                         location: moment.location, date: moment.takenAt, timeZone: config.timeZone)
             }
-            exported.append(ExportedHighlight(title: highlight.title, createdAt: highlight.createdAt ?? .now, moments: moments))
+            exported.append(ExportedPublicMoment(file: "public-moments/\(fileName)", caption: moment.caption,
+                                                 takenAt: moment.takenAt, location: moment.location))
         }
         return exported
     }

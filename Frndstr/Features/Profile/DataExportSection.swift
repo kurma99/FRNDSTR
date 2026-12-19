@@ -2,7 +2,7 @@ import FrndstrAPI
 import SwiftUI
 import UIKit
 
-/// Settings › Your data: one zip with everything you own — your posts and highlights (from the server)
+/// Settings › Your data: one zip with everything you own — your posts and public moments (from the server)
 /// and your moments (from this iPhone's Memories archive).
 struct DataExportSection: View {
     @Environment(AppModel.self) private var app
@@ -40,7 +40,7 @@ struct DataExportSection: View {
         } header: {
             Text("Your data")
         } footer: {
-            Text("One zip with your posts (caption, place and date written into the photos, comments and reactions in posts.json), your highlights, and all your moments from this iPhone.")
+            Text("One zip with your posts (caption, place and date written into the photos, comments and reactions in posts.json), your public moments, and all your moments from this iPhone.")
         }
     }
 
@@ -85,7 +85,7 @@ nonisolated enum Takeout {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
-        try FileManager.default.moveItem(at: serverZip, to: root.appending(path: "posts-and-highlights.zip"))
+        try FileManager.default.moveItem(at: serverZip, to: root.appending(path: "posts-and-public-moments.zip"))
         let moments = try exportMoments(from: archive, to: root.appending(path: "moments", directoryHint: .isDirectory))
 
         let encoder = API.makeEncoder()
@@ -94,9 +94,9 @@ nonisolated enum Takeout {
         try Data("""
         Frndstr export for @\(username)
 
-        posts-and-highlights.zip  from the server: your posts (photos and videos with caption,
+        posts-and-public-moments.zip  from the server: your posts (photos and videos with caption,
                                   place and date written into them), posts.json with comments
-                                  and reactions, your highlights and profile.json.
+                                  and reactions, your public moments and profile.json.
         moments/                  every moment you sent, from this iPhone: moment.jpg (as your
                                   friends saw it, with caption, place and date) plus back.jpg and front.jpg.
         moments.json              date, caption, place and recipients of each moment.

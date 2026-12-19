@@ -183,15 +183,13 @@ struct TakeoutTests {
                 req.headers.bearerAuthorization = BearerAuthorization(token: ben)
                 try req.content.encode(CreateCommentRequest(text: "Super Fest!"))
             }, afterResponse: { _ in })
-            // A highlight with one kept moment.
+            // One public moment.
             let annaUser = try #require(try await User.query(on: app.db).filter(\.$username == "anna").first())
-            let highlight = Highlight(ownerID: try annaUser.requireID(), title: "Urlaub/2026")
-            try await highlight.create(on: app.db)
-            let itemID = UUID()
-            try FileManager.default.createDirectory(atPath: HighlightItem.directory(for: itemID, in: app), withIntermediateDirectories: true)
-            try jpeg.write(to: URL(fileURLWithPath: "\(HighlightItem.directory(for: itemID, in: app))/image.jpg"))
-            try await HighlightItem(id: itemID, highlightID: try highlight.requireID(), sourceID: UUID(),
-                                    caption: "Am Meer", takenAt: .now).create(on: app.db)
+            let momentID = UUID()
+            try FileManager.default.createDirectory(atPath: PublicMoment.directory(for: momentID, in: app), withIntermediateDirectories: true)
+            try jpeg.write(to: URL(fileURLWithPath: "\(PublicMoment.directory(for: momentID, in: app))/image.jpg"))
+            try await PublicMoment(id: momentID, ownerID: try annaUser.requireID(), caption: "Am Meer", takenAt: .now,
+                                   location: PostLocation(latitude: 54.3, longitude: 10.1, placeName: "Kiel")).create(on: app.db)
 
             let zipURL = dir.appendingPathComponent("takeout.zip")
             try await app.testing(method: .running(port: 0)).test(.GET, "api/takeout", beforeRequest: { req in
@@ -208,9 +206,10 @@ struct TakeoutTests {
             let text = String(decoding: json, as: UTF8.self)
             #expect(text.contains("Sommerfest") && text.contains("Super Fest!"))
             #expect(!text.contains("Bens"))
-            #expect(listing.contains("highlights/Urlaub-2026/") && listing.contains("highlights.json"))
-            let highlightsJSON = try await ProcessRunner.run(AppConfig.findExecutable("unzip")!, ["-p", zipURL.path, "*/highlights.json"])
-            #expect(String(decoding: highlightsJSON, as: UTF8.self).contains("Am Meer"))
+            #expect(listing.contains("public-moments/") && listing.contains("public-moments.json"))
+            let publicJSON = try await ProcessRunner.run(AppConfig.findExecutable("unzip")!, ["-p", zipURL.path, "*/public-moments.json"])
+            let publicText = String(decoding: publicJSON, as: UTF8.self)
+            #expect(publicText.contains("Am Meer") && publicText.contains("Kiel"))
 
             if let exiftool = AppConfig.findExecutable("exiftool") {
                 let extract = dir.appendingPathComponent("x")

@@ -66,6 +66,11 @@ nonisolated final class MomentArchive: Sendable {
             .sorted { $0.createdAt > $1.createdAt }
     }
 
+    func moment(_ id: UUID) -> ArchivedMoment? {
+        (try? Data(contentsOf: root.appending(path: id.uuidString).appending(path: "moment.json")))
+            .flatMap { try? API.makeDecoder().decode(ArchivedMoment.self, from: $0) }
+    }
+
     /// The grid thumbnail, created on first use for moments archived before thumbnails existed.
     func thumbnailURL(for id: UUID) -> URL {
         let url = fileURL(for: id, .thumbnail)

@@ -27,7 +27,12 @@ struct MemoriesPlayerView: View {
                 .accessibilityLabel(memory.caption ?? String(localized: "Moment"))
                 .accessibilityValue(Text(memory.createdAt, format: .dateTime.day().month().year()))
         } header: { memory in
-            StoryHeader(date: memory.createdAt, caption: memory.caption, place: memory.location?.placeName)
+            VStack(alignment: .leading, spacing: 6) {
+                StoryHeader(date: memory.createdAt, caption: memory.caption, place: memory.location?.placeName)
+                if PublicMoments.shared.isPublic(memory.id) {
+                    PublicBadge(takenAt: memory.createdAt)
+                }
+            }
         } actions: { memory in
             // Days with several moments open here, so this is where duplicates get removed.
             Button("Save to Photos", systemImage: "square.and.arrow.down") {
@@ -35,6 +40,9 @@ struct MemoriesPlayerView: View {
             }
             Button("Save both photos separately", systemImage: "square.and.arrow.down.on.square") {
                 Task { message = await archive.saveToPhotos(memory, separately: true) }
+            }
+            PublicToggleButton(isPublic: PublicMoments.shared.isPublic(memory.id)) {
+                Task { message = await PublicMoments.shared.toggle(memory, archive: archive, using: app) }
             }
             Button("Delete memory", systemImage: "trash", role: .destructive) { pendingDelete = memory }
         }
