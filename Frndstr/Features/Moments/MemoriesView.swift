@@ -47,7 +47,7 @@ struct MemoriesView: View {
                                        description: Text("Moments you send are kept here, even after they disappear for your friends."))
             }
         }
-        .navigationTitle("Memories")
+        .navigationTitle("Journal")
         .onAppear { memories = archive?.all() ?? [] }
         .task {
             // Brings back memories this iPhone doesn't have yet (new phone, reinstall).
@@ -233,7 +233,10 @@ struct MemoryDetailView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
-                        Button("Save to Photos", systemImage: "square.and.arrow.down", action: save)
+                        Button("Save to Photos", systemImage: "square.and.arrow.down") { save(separately: false) }
+                        Button("Save both photos separately", systemImage: "square.and.arrow.down.on.square") {
+                            save(separately: true)
+                        }
                         Button("Delete memory", systemImage: "trash", role: .destructive) { confirmDelete = true }
                     } label: {
                         Label("More", systemImage: "ellipsis")
@@ -252,8 +255,8 @@ struct MemoryDetailView: View {
         }
     }
 
-    private func save() {
-        Task { status = await archive.saveToPhotos(memory) }
+    private func save(separately: Bool) {
+        Task { status = await archive.saveToPhotos(memory, separately: separately) }
     }
 }
 
@@ -264,13 +267,17 @@ extension MomentArchive {
         MemoryBackup.shared.delete(memory.id, using: app)
     }
 
-    /// Saves the composite to Photos; returns the message to show.
-    func saveToPhotos(_ memory: ArchivedMoment) async -> String {
+    /// Saves the composite to Photos, or `separately` both photos uncropped (the big one first);
+    /// returns the message to show.
+    func saveToPhotos(_ memory: ArchivedMoment, separately: Bool = false) async -> String {
+        let variants: [Variant] = !separately ? [.composite]
+            : (memory.layout?.swapped ?? false) ? [.front, .back] : [.back, .front]
+        let metadata = SaveMetadata(caption: memory.caption, location: memory.location, date: memory.createdAt)
         do {
-            let data = try Data(contentsOf: fileURL(for: memory.id, .composite))
-            try await PhotoSaver.saveImage(data, metadata: SaveMetadata(caption: memory.caption, location: memory.location,
-                                                                        date: memory.createdAt))
-            return String(localized: "Saved to Photos")
+            for variant in variants {
+                try await PhotoSaver.saveImage(try Data(contentsOf: fileURL(for: memory.id, variant)), metadata: metadata)
+            }
+            return separately ? String(localized: "Both photos saved to Photos") : String(localized: "Saved to Photos")
         } catch {
             return error.localizedDescription
         }
@@ -300,7 +307,7 @@ struct LocalImage: View {
     }
 
     @concurrent
-    private nonisolated static func load(_ url: URL, maxPixel: CGFloat) async -> UIImage? {
+    nonisolated static func load(_ url: URL, maxPixel: CGFloat) async -> UIImage? {
         guard let image = UIImage(contentsOfFile: url.path(percentEncoded: false)) else { return nil }
         let scale = min(1, maxPixel / max(image.size.width, image.size.height, 1))
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)

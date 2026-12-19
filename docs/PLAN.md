@@ -250,6 +250,26 @@ Each milestone ends with something usable on a real phone and a JOURNAL entry.
 - [ ] App registers its device token; local sync stays as a fallback
 - **Done when:** a closed or force-quit app gets the alert instantly.
 
+### M10 — Moments-only app (2026-12-19)
+Nobody used the Instagram half (feed, posts, profiles). The app becomes moments-only; moments you choose to keep public replace posts and Highlights.
+
+**M10a — Navigation** ✅ (2026-12-19)
+- [x] Tab bar: **Moments · Friends · Journal · Settings**, four tabs only; new moments via the "+" on the Moments page
+- [x] Moments: status, streaks, friends' live moments (list with their icons, as now), waiting and sent. The stories bar moves to Friends
+- [x] Friends: friends icon bar on top (you first, then friends, then **+** to add friends). Tapping an icon filters the feed to that person, tapping again shows everyone. Below: the public-moments feed (empty state until M10b)
+- [x] Journal = Memories as its own tab; Settings = its own tab, with Edit profile at the top
+
+**M10b — Public moments (replace Highlights)**
+- [ ] "Keep public" in the send step and "Make public / private" on a moment in Journal; uploads from the archive like Highlights do today
+- [ ] Visible to **friends only**, and only **24h after it was taken** (no spoiling a live moment); can't be saved by viewers
+- [ ] Server: public moments table + `GET /api/feed?user=&before=` (newest first, paginated); existing Highlight items are migrated into public moments; Highlight endpoints removed afterwards
+- [ ] Takeout includes public moments instead of Highlights
+
+**M10c — Cleanup**
+- [ ] App: delete Feed, Compose, Profile, Highlights, post endpoints/DTOs, "Share as a post" setting
+- [ ] Server: stop serving post creation, feed, comments and reactions; keep the post tables for takeout only and drop them later in their own migration
+- [ ] README/PLAN: no more "family Instagram"
+
 ---
 
 ## 5. Verification

@@ -16,6 +16,9 @@ struct DualPhotoView: View {
     /// Size of the small photo when the layout doesn't set one.
     var insetFraction: CGFloat = 0.3
     var isInteractive = true
+    /// `false`: tapping still switches the photos, but there's no dragging or pinching (in the story
+    /// player, where swipes mean next/previous).
+    var canRearrange = true
 
     @State private var dragOffset: CGSize = .zero
     /// Live pinch factor, folded into `layout.insetSize` when the pinch ends.
@@ -52,18 +55,18 @@ struct DualPhotoView: View {
                         guard isInteractive else { return }
                         withAnimation(.snappy) { layout.swapped.toggle() }
                     }
-                    .gesture(drag(in: size, inset: inset, origin: origin), isEnabled: isInteractive)
+                    .gesture(drag(in: size, inset: inset, origin: origin), isEnabled: isInteractive && canRearrange)
                     .accessibilityAddTraits(isInteractive ? .isButton : [])
                     .accessibilityLabel(isInteractive ? "Switch photos" : "Small photo")
-                    .accessibilityHint(isInteractive ? "Drag to move it to another corner. Pinch to resize." : "")
+                    .accessibilityHint(isInteractive && canRearrange ? "Drag to move it to another corner. Pinch to resize." : "")
                     .accessibilityAdjustableAction { direction in
-                        guard isInteractive else { return }
+                        guard isInteractive, canRearrange else { return }
                         let step = direction == .increment ? 0.05 : -0.05
                         layout.insetSize = MomentLayout(insetSize: Double(baseFraction) + step).insetSize
                     }
             }
             // Two fingers anywhere on the photo resize the small one.
-            .simultaneousGesture(pinch, isEnabled: isInteractive)
+            .simultaneousGesture(pinch, isEnabled: isInteractive && canRearrange)
         }
         .aspectRatio(3 / 4, contentMode: .fit)
         .clipShape(.rect(cornerRadius: cornerRadius))
@@ -135,16 +138,20 @@ struct MomentPhotos: View {
     let source: DualPhotoView.Source
     var cornerRadius: CGFloat = 24
     var insetFraction: CGFloat = 0.3
+    var canRearrange = true
     @State private var layout: MomentLayout
 
-    init(source: DualPhotoView.Source, layout: MomentLayout?, cornerRadius: CGFloat = 24, insetFraction: CGFloat = 0.3) {
+    init(source: DualPhotoView.Source, layout: MomentLayout?, cornerRadius: CGFloat = 24, insetFraction: CGFloat = 0.3,
+         canRearrange: Bool = true) {
         self.source = source
         self.cornerRadius = cornerRadius
         self.insetFraction = insetFraction
+        self.canRearrange = canRearrange
         _layout = State(initialValue: layout ?? MomentLayout())
     }
 
     var body: some View {
-        DualPhotoView(source: source, layout: $layout, cornerRadius: cornerRadius, insetFraction: insetFraction)
+        DualPhotoView(source: source, layout: $layout, cornerRadius: cornerRadius, insetFraction: insetFraction,
+                      canRearrange: canRearrange)
     }
 }

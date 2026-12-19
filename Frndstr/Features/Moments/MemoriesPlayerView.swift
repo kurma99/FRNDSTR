@@ -22,8 +22,8 @@ struct MemoriesPlayerView: View {
     var body: some View {
         StoryPlayer(items: memories, startIndex: startIndex, secondsPerItem: Self.secondsPerMoment,
                     isHeld: pendingDelete != nil || message != nil) { memory in
-            ArchivedMomentImage(memory: memory, archive: archive)
-                .accessibilityElement()
+            ArchivedMomentPhotos(memory: memory, archive: archive)
+                .accessibilityElement(children: .contain)
                 .accessibilityLabel(memory.caption ?? String(localized: "Moment"))
                 .accessibilityValue(Text(memory.createdAt, format: .dateTime.day().month().year()))
         } header: { memory in
@@ -32,6 +32,9 @@ struct MemoriesPlayerView: View {
             // Days with several moments open here, so this is where duplicates get removed.
             Button("Save to Photos", systemImage: "square.and.arrow.down") {
                 Task { message = await archive.saveToPhotos(memory) }
+            }
+            Button("Save both photos separately", systemImage: "square.and.arrow.down.on.square") {
+                Task { message = await archive.saveToPhotos(memory, separately: true) }
             }
             Button("Delete memory", systemImage: "trash", role: .destructive) { pendingDelete = memory }
         }
@@ -46,6 +49,31 @@ struct MemoriesPlayerView: View {
             Text("It's removed from this iPhone and from your backup on the server, so it can't be recovered.")
         }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {}
+    }
+}
+
+/// An archived moment as its two photos, so tapping the small one switches them. The composite shows
+/// until both are decoded (and stays if one of them is missing).
+struct ArchivedMomentPhotos: View {
+    let memory: ArchivedMoment
+    let archive: MomentArchive
+
+    @State private var photos: (back: UIImage, front: UIImage)?
+
+    var body: some View {
+        Group {
+            if let photos {
+                MomentPhotos(source: .local(back: photos.back, front: photos.front), layout: memory.layout,
+                             canRearrange: false)
+            } else {
+                ArchivedMomentImage(memory: memory, archive: archive)
+            }
+        }
+        .task(id: memory.id) {
+            async let back = LocalImage.load(archive.fileURL(for: memory.id, .back), maxPixel: 1600)
+            async let front = LocalImage.load(archive.fileURL(for: memory.id, .front), maxPixel: 1200)
+            if let back = await back, let front = await front { photos = (back, front) }
+        }
     }
 }
 

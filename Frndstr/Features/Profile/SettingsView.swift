@@ -15,9 +15,28 @@ struct SettingsView: View {
     @AppStorage(MomentSettings.addLocationKey) private var addMomentLocation = true
     @AppStorage(MemoryBackup.enabledKey) private var backUpMemories = true
     @State private var confirmLogout = false
+    @State private var showEditProfile = false
 
     var body: some View {
         Form {
+            if let user = app.currentUser {
+                Section {
+                    Button { showEditProfile = true } label: {
+                        HStack(spacing: 12) {
+                            AvatarView(user: user, size: 52)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(user.displayName).font(.headline)
+                                Text("Edit name and photo")
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("editProfileButton")
+                }
+            }
+
             Section("Appearance") {
                 Picker("Appearance", selection: $appearance) {
                     ForEach(Appearance.allCases) { option in
@@ -113,5 +132,8 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .sheet(isPresented: $showEditProfile) {
+            EditProfileView()
+        }
     }
 }

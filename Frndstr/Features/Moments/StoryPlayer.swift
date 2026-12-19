@@ -5,7 +5,8 @@ import UIKit
 /// Full-screen, story-style player shared by Memories, live moments on a profile and highlights.
 /// Each item is shown for `secondsPerItem`, then the next one follows; after the last it closes.
 /// Tap the right side or swipe left for the next item, tap the left side or swipe right for the
-/// previous one, swipe down to close, touch and hold to pause.
+/// previous one, swipe down to close, touch and hold to pause. Tapping the small photo of a
+/// two-photo moment switches the photos instead.
 /// With `actions`, a "…" button next to Close offers them for the item on screen.
 struct StoryPlayer<Item: Identifiable, Content: View, Header: View, Actions: View>: View {
     let items: [Item]
@@ -54,8 +55,8 @@ struct StoryPlayer<Item: Identifiable, Content: View, Header: View, Actions: Vie
                     .padding(.horizontal, 12)
                     .id(current.id)
                     .transition(.opacity)
-                    // Taps and swipes belong to the player, not to the photo.
-                    .allowsHitTesting(false)
+                    // Taps and swipes belong to the player, except a tap on a two-photo moment's
+                    // small photo (its own tap gesture wins). Content mustn't add other gestures.
             }
         }
         .overlay(alignment: .top) { headerBar }
@@ -256,7 +257,7 @@ struct LiveMomentsPlayer: View {
             if moment.isLocked {
                 LockedMomentPlaceholder(senderName: moment.sender.displayName)
             } else if let back = moment.backPath, let front = moment.frontPath {
-                MomentPhotos(source: .remote(back: back, front: front), layout: moment.layout)
+                MomentPhotos(source: .remote(back: back, front: front), layout: moment.layout, canRearrange: false)
             }
         } header: { moment in
             StoryHeader(date: moment.createdAt, title: moment.sender.displayName,

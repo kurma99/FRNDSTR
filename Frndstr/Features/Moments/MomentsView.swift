@@ -2,9 +2,8 @@ import FrndstrAPI
 import SwiftUI
 import UIKit
 
-/// Moments tab, Instagram-stories style: a row of live moments (yours first, then friends'),
-/// today's status, streaks, then friends' moments (locked until you post) and your own.
-/// "+" in the top right takes a new moment.
+/// Moments tab: today's status, streaks, then friends' moments (locked until you post) and your own.
+/// "+" in the top right takes a new moment; the friends bar lives in the Friends tab.
 struct MomentsView: View {
     let model: MomentsModel
     let friends: FriendsModel
@@ -12,40 +11,17 @@ struct MomentsView: View {
     @Environment(AppModel.self) private var app
     private let outbox = MomentOutbox.shared
     @State private var showCapture = false
-    /// Whose live moments the story player shows.
-    @State private var playing: StoryGroup?
     /// Unlocked received moments currently on screen (for screenshot reports).
     @State private var visibleIDs: Set<UUID> = []
     /// The moment time the user last revealed, so the reveal survives relaunches but not the next day's time.
     @AppStorage("moments.revealedTime") private var revealedTime: Double = 0
 
-    /// One person's live moments, newest first.
-    struct StoryGroup: Identifiable {
-        let user: UserDTO
-        let moments: [MomentDTO]
-        var id: UUID { user.id }
-    }
-
     private var hasFriends: Bool { !(friends.hasLoaded && friends.overview.friends.isEmpty) }
-
-    /// Friends with moments for you, in the order of their newest one.
-    private var friendGroups: [StoryGroup] {
-        var order: [UUID] = []
-        var byUser: [UUID: [MomentDTO]] = [:]
-        for moment in model.received.sorted(by: { $0.createdAt > $1.createdAt }) {
-            if byUser[moment.sender.id] == nil { order.append(moment.sender.id) }
-            byUser[moment.sender.id, default: []].append(moment)
-        }
-        return order.compactMap { id in
-            byUser[id].flatMap { list in list.first.map { StoryGroup(user: $0.sender, moments: list) } }
-        }
-    }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    storiesRow
                     statusCard
                     if model.streaks.contains(where: { $0.count > 0 }) { streakSection }
                     receivedSection
@@ -54,7 +30,7 @@ struct MomentsView: View {
                 }
                 .padding(.vertical, 12)
             }
-            // Same header as Home: the title in the wordmark's script, top left. The plain title
+            // Same header as Friends: the title in the wordmark's script, top left. The plain title
             // stays for back buttons ("< Moments") but isn't drawn in the bar.
             .navigationTitle("Moments")
             .navigationBarTitleDisplayMode(.inline)
@@ -66,15 +42,6 @@ struct MomentsView: View {
                 }
                 .sharedBackgroundVisibility(.hidden)
 
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink {
-                        MemoriesView()
-                    } label: {
-                        Label("Memories", systemImage: "clock.arrow.circlepath")
-                    }
-                    .accessibilityIdentifier("memoriesButton")
-                }
-                // Same grouped glass pair as Home (Friends + New post).
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("New moment", systemImage: "plus") { showCapture = true }
                         .accessibilityIdentifier("newMomentButton")
@@ -101,45 +68,8 @@ struct MomentsView: View {
             .fullScreenCover(isPresented: $showCapture) {
                 MomentFlowView(model: model, friends: friends)
             }
-            .fullScreenCover(item: $playing) { group in
-                LiveMomentsPlayer(moments: group.moments, model: model)
-            }
             .frndstrDestinations()
         }
-    }
-
-    // MARK: Stories
-
-    private var storiesRow: some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 14) {
-                if let me = app.currentUser {
-                    StoryBubble(user: me, title: String(localized: "Your moment"),
-                                state: model.sent.isEmpty ? .empty : .seen, showsAdd: true) {
-                        if model.sent.isEmpty {
-                            showCapture = true
-                        } else {
-                            playing = StoryGroup(user: me, moments: model.sent.sorted { $0.createdAt > $1.createdAt })
-                        }
-                    }
-                    .accessibilityIdentifier("ownStoryBubble")
-                }
-                ForEach(friendGroups) { group in
-                    StoryBubble(user: group.user, title: group.user.displayName, state: state(of: group)) {
-                        playing = group
-                    }
-                    .accessibilityIdentifier("friendStoryBubble")
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
-        }
-        .scrollIndicators(.hidden)
-    }
-
-    private func state(of group: StoryGroup) -> StoryBubble.RingState {
-        if group.moments.allSatisfy(\.isLocked) { return .locked }
-        return group.moments.contains { !$0.isLocked && !model.isViewed($0.id) } ? .unseen : .seen
     }
 
     // MARK: Sections
