@@ -10,9 +10,11 @@ struct MemoriesView: View {
     @State private var selected: ArchivedMoment?
     @State private var playback: Playback?
     @State private var isRestoring = false
+    /// Previews pass a sample archive; the app uses the signed-in person's.
+    var previewArchive: MomentArchive?
 
     private let calendar = MemoriesCalendar()
-    private var archive: MomentArchive? { app.currentUser.map { MomentArchive.forUser($0.id) } }
+    private var archive: MomentArchive? { previewArchive ?? app.currentUser.map { MomentArchive.forUser($0.id) } }
     private var months: [MemoriesCalendar.Month] { calendar.months(for: memories) }
 
     /// What the player shows: a month's moments, starting at one of them.
@@ -158,6 +160,7 @@ private struct DayCell: View {
             .accessibilityLabel(Text(day.date, format: .dateTime.weekday(.wide).day().month(.wide)))
             .accessibilityValue(day.memories.isEmpty ? Text("") : Text("^[\(day.memories.count) moment](inflect: true)"))
             .accessibilityAddTraits(day.memories.isEmpty ? [] : .isButton)
+            .accessibilityIdentifier(day.memories.isEmpty ? "" : day.memories.count == 1 ? "memoryDay" : "memoryDayMultiple")
     }
 
     @ViewBuilder
@@ -197,7 +200,8 @@ struct MemoryDetailView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
-    @State private var status: String?
+    /// The message after an action (saved, made public …); previews can start with one.
+    @State var status: String?
     @State private var confirmDelete = false
 
     private var isPublic: Bool { PublicMoments.shared.isPublic(memory.id) }
@@ -228,6 +232,7 @@ struct MemoryDetailView: View {
                     }
                     if let status {
                         Text(status).font(.subheadline.weight(.medium))
+                            .accessibilityIdentifier("memoryStatus")
                     }
                 }
                 .padding(20)
@@ -252,6 +257,7 @@ struct MemoryDetailView: View {
                     } label: {
                         Label("More", systemImage: "ellipsis")
                     }
+                    .accessibilityIdentifier("memoryMenu")
                     .confirmationDialog("Delete this memory?", isPresented: $confirmDelete, titleVisibility: .visible) {
                         Button("Delete", role: .destructive) {
                             archive.deleteEverywhere(memory, using: app)
@@ -272,7 +278,9 @@ struct MemoryDetailView: View {
 }
 
 extension MomentArchive {
-    /// Removes a memory from this iPhone and from the server backup; a public one becomes private first.
+    /// Removes a memory from this iPhone and from the server backup. The server's delete also removes
+    /// a public copy, and is retried until it goes through (offline), so this works even when Journal
+    /// doesn't know the memory is public. Known public ones are made private right away as well.
     func deleteEverywhere(_ memory: ArchivedMoment, using app: AppModel) {
         try? delete(memory.id)
         MemoryBackup.shared.delete(memory.id, using: app)
@@ -338,6 +346,37 @@ struct PublicBadge: View {
         .accessibilityIdentifier("publicBadge")
     }
 }
+
+#if DEBUG
+#Preview("Calendar") {
+    NavigationStack {
+        MemoriesView(previewArchive: PreviewData.archive())
+    }
+    .previewEnvironment()
+}
+
+#Preview("Calendar: empty") {
+    NavigationStack {
+        MemoriesView(previewArchive: PreviewData.archive(empty: true))
+    }
+    .previewEnvironment()
+}
+
+#Preview("Memory: private") {
+    let archive = PreviewData.archive()
+    PublicMoments.shared.setPreviewIDs([])
+    return MemoryDetailView(memory: PreviewData.memories[2], archive: archive) {}
+        .previewEnvironment()
+}
+
+#Preview("Memory: made public, still live") {
+    let archive = PreviewData.archive()
+    PublicMoments.shared.setPreviewIDs([PreviewData.memory.id])
+    return MemoryDetailView(memory: PreviewData.memory, archive: archive, onDelete: {},
+                            status: String(localized: "Public. Your friends see it in Friends once it's 24 hours old."))
+        .previewEnvironment()
+}
+#endif
 
 // MARK: - Local images
 

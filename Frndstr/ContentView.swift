@@ -19,6 +19,8 @@ struct ContentView: View {
             }
         }
         .animation(.smooth, value: app.phase)
+        // UI tests (`-uiTestDemoLogin`) start signed in to the demo server.
+        .task { await UITestLaunch.signInIfRequested(app) }
     }
 }
 

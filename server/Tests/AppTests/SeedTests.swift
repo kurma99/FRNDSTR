@@ -36,8 +36,11 @@ struct SeedTests {
             #expect(moments.received.count == 3 && !moments.hasPostedToday)
             // Demo's own 2 public moments plus friends' ones that are over (Anna's newest is still live).
             let publicMoments = try await get("\(API.Path.feed)?limit=30", as: PublicFeedPage.self).items
-            #expect(publicMoments.count == 10)
+            #expect(publicMoments.count == 22)
             #expect(publicMoments.filter { $0.owner.username == "demo" }.count == 2)
+            // More than one page, so the app's "load more while scrolling" has something to load.
+            let firstPage = try await get(API.Path.feed, as: PublicFeedPage.self)
+            #expect(firstPage.items.count == API.PublicMoments.pageSize && firstPage.nextCursor != nil)
         }
     }
 }

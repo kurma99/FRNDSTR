@@ -14,6 +14,18 @@ final class FriendsModel {
 
     var incomingCount: Int { overview.incoming.count }
 
+    init() {}
+
+    #if DEBUG
+    /// Previews and image tests: already loaded, no network.
+    init(preview overview: FriendsOverview, everyone: [UserDTO] = [], streaks: [StreakDTO] = []) {
+        self.overview = overview
+        self.everyone = everyone
+        self.streaks = Dictionary(uniqueKeysWithValues: streaks.map { ($0.friend.id, $0) })
+        self.hasLoaded = true
+    }
+    #endif
+
     /// Family members who aren't friends and have no pending request either way.
     func others(excluding me: UUID?) -> [UserDTO] {
         let connected = Set((overview.friends + overview.incoming + overview.outgoing).map(\.id))

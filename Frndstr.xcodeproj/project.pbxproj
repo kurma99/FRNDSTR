@@ -11,6 +11,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		CAD1B4CF30D78D59005F2CAF /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CA682C1230686EC100348BBE /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CA682C1930686EC100348BBE;
+			remoteInfo = Frndstr;
+		};
 		CAF0A0012FA0000000000010 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = CA682C1230686EC100348BBE /* Project object */;
@@ -23,6 +30,7 @@
 /* Begin PBXFileReference section */
 		CA682C1A30686EC100348BBE /* Frndstr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Frndstr.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CA682C663069068800348BBE /* FrndstrTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FrndstrTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CAD1B4CB30D78D59005F2CAF /* FrndstrUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FrndstrUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -49,6 +57,11 @@
 			path = FrndstrTests;
 			sourceTree = "<group>";
 		};
+		CAD1B4CC30D78D59005F2CAF /* FrndstrUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = FrndstrUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -63,6 +76,11 @@
 			files = (
 			);
 		};
+		CAD1B4C830D78D59005F2CAF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -71,6 +89,7 @@
 			children = (
 				CA682C1C30686EC100348BBE /* Frndstr */,
 				CA682C673069068800348BBE /* FrndstrTests */,
+				CAD1B4CC30D78D59005F2CAF /* FrndstrUITests */,
 				CA682C1B30686EC100348BBE /* Products */,
 			);
 			sourceTree = "<group>";
@@ -80,6 +99,7 @@
 			children = (
 				CA682C1A30686EC100348BBE /* Frndstr.app */,
 				CA682C663069068800348BBE /* FrndstrTests.xctest */,
+				CAD1B4CB30D78D59005F2CAF /* FrndstrUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -129,6 +149,27 @@
 			productReference = CA682C663069068800348BBE /* FrndstrTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		CAD1B4CA30D78D59005F2CAF /* FrndstrUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CAD1B4D130D78D59005F2CAF /* Build configuration list for PBXNativeTarget "FrndstrUITests" */;
+			buildPhases = (
+				CAD1B4C730D78D59005F2CAF /* Sources */,
+				CAD1B4C830D78D59005F2CAF /* Frameworks */,
+				CAD1B4C930D78D59005F2CAF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CAD1B4D030D78D59005F2CAF /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				CAD1B4CC30D78D59005F2CAF /* FrndstrUITests */,
+			);
+			name = FrndstrUITests;
+			productName = FrndstrUITests;
+			productReference = CAD1B4CB30D78D59005F2CAF /* FrndstrUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -143,6 +184,10 @@
 						CreatedOnToolsVersion = 27.0;
 					};
 					CA682C653069068800348BBE = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = CA682C1930686EC100348BBE;
+					};
+					CAD1B4CA30D78D59005F2CAF = {
 						CreatedOnToolsVersion = 27.0;
 						TestTargetID = CA682C1930686EC100348BBE;
 					};
@@ -167,6 +212,7 @@
 			targets = (
 				CA682C1930686EC100348BBE /* Frndstr */,
 				CA682C653069068800348BBE /* FrndstrTests */,
+				CAD1B4CA30D78D59005F2CAF /* FrndstrUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -178,6 +224,11 @@
 			);
 		};
 		CA682C643069068800348BBE /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		CAD1B4C930D78D59005F2CAF /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
 			);
@@ -195,9 +246,19 @@
 			files = (
 			);
 		};
+		CAD1B4C730D78D59005F2CAF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		CAD1B4D030D78D59005F2CAF /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CA682C1930686EC100348BBE /* Frndstr */;
+			targetProxy = CAD1B4CF30D78D59005F2CAF /* PBXContainerItemProxy */;
+		};
 		CAF0A0012FA0000000000011 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = CA682C1930686EC100348BBE /* Frndstr */;
@@ -451,6 +512,48 @@
 			};
 			name = Release;
 		};
+		CAD1B4D230D78D59005F2CAF /* Debug configuration for PBXNativeTarget "FrndstrUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = K6C4BU5254;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = mallwitz.FrndstrUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Frndstr;
+			};
+			name = Debug;
+		};
+		CAD1B4D330D78D59005F2CAF /* Release configuration for PBXNativeTarget "FrndstrUITests" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = K6C4BU5254;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = mallwitz.FrndstrUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Frndstr;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -475,6 +578,14 @@
 			buildConfigurations = (
 				CA682C6B3069068800348BBE /* Debug configuration for PBXNativeTarget "FrndstrTests" */,
 				CA682C6C3069068800348BBE /* Release configuration for PBXNativeTarget "FrndstrTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		CAD1B4D130D78D59005F2CAF /* Build configuration list for PBXNativeTarget "FrndstrUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CAD1B4D230D78D59005F2CAF /* Debug configuration for PBXNativeTarget "FrndstrUITests" */,
+				CAD1B4D330D78D59005F2CAF /* Release configuration for PBXNativeTarget "FrndstrUITests" */,
 			);
 			defaultConfigurationName = Release;
 		};

@@ -154,13 +154,15 @@ struct SeedCommand: AsyncCommand {
         // Friends' public moments over the last two weeks; Anna's newest is still live, so Demo doesn't see it yet.
         let places = [PostLocation(latitude: 53.55, longitude: 9.99, placeName: "Hamburg, Germany"), nil,
                       PostLocation(latitude: 54.32, longitude: 10.13, placeName: "Kiel, Germany")]
-        for (index, hoursAgo) in [2, 30, 52, 75, 100, 150, 200, 260, 330].enumerated() {
+        // Then twelve older ones, so the feed has more than one page (`API.PublicMoments.pageSize`) to scroll through.
+        let friendHours = [2, 30, 52, 75, 100, 150, 200, 260, 330] + (0..<12).map { 400 + $0 * 36 }
+        for (index, hoursAgo) in friendHours.enumerated() {
             try await images.publicMoment(id: UUID(), ownerID: ids[1 + index % 4], caption: captions[index % captions.count],
                                           takenAt: now.addingTimeInterval(-Double(hoursAgo) * 3600),
                                           location: places[index % places.count], random: &random)
         }
 
-        return "Seeded \(users.count) users, \(postCount) posts, 3 live moments, 8 memories and 11 public moments."
+        return "Seeded \(users.count) users, \(postCount) posts, 3 live moments, 8 memories and \(friendHours.count + 2) public moments."
     }
 }
 

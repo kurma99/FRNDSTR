@@ -137,3 +137,12 @@ struct SettingsView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview {
+    NavigationStack {
+        SettingsView()
+    }
+    .previewEnvironment()
+}
+#endif

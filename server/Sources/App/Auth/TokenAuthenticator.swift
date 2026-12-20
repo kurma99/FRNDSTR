@@ -20,6 +20,9 @@ struct TokenAuthenticator: AsyncRequestAuthenticator {
 
         request.auth.login(token.user)
         request.auth.login(token)
+        // Every request keeps the person's zone current, so friends' streaks use the right "today"
+        // even if they haven't opened Moments since they travelled.
+        _ = try await request.rememberCallerTimeZone()
     }
 }
 

@@ -1,0 +1,38 @@
+{
+  "configurations" : [
+    {
+      "id" : "01F1F43F-DD5C-4B90-A9D5-82B5F8FD7F7F",
+      "name" : "Test Scheme Action",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "performanceAntipatternCheckerEnabled" : true,
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:Frndstr.xcodeproj",
+      "identifier" : "CA682C1930686EC100348BBE",
+      "name" : "Frndstr"
+    },
+    "testInteropMode" : "complete"
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : true,
+      "target" : {
+        "containerPath" : "container:Frndstr.xcodeproj",
+        "identifier" : "CA682C653069068800348BBE",
+        "name" : "FrndstrTests"
+      }
+    },
+    {
+      "target" : {
+        "containerPath" : "container:Frndstr.xcodeproj",
+        "identifier" : "CAD1B4CA30D78D59005F2CAF",
+        "name" : "FrndstrUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

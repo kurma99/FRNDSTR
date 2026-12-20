@@ -115,13 +115,24 @@ struct MemoryController: RouteCollection {
         return try row.toDTO()
     }
 
+    /// Deleting a memory also deletes its public copy, so it leaves the Friends feed even when the phone
+    /// didn't know it was public (offline) or backup is off. 404 only when there was neither.
     @Sendable
     func delete(req: Request) async throws -> HTTPStatus {
         let ownerID = try req.auth.require(User.self).requireID()
-        let row = try await Self.ownMemory(req, ownerID: ownerID)
-        let id = try row.requireID()
-        try await row.delete(on: req.db)
-        try? FileManager.default.removeItem(atPath: MemoryBackup.directory(for: id, ownerID: ownerID, in: req.application))
+        guard let id = req.parameters.get("memoryID", as: UUID.self) else { throw Abort(.badRequest) }
+        var found = false
+        if let published = try await PublicMoment.find(id, on: req.db), published.$owner.id == ownerID {
+            try await published.delete(on: req.db)
+            try? FileManager.default.removeItem(atPath: PublicMoment.directory(for: id, in: req.application))
+            found = true
+        }
+        if let row = try await MemoryBackup.find(id, on: req.db), row.$owner.id == ownerID {
+            try await row.delete(on: req.db)
+            try? FileManager.default.removeItem(atPath: MemoryBackup.directory(for: id, ownerID: ownerID, in: req.application))
+            found = true
+        }
+        guard found else { throw Abort(.notFound) }
         return .noContent
     }
 

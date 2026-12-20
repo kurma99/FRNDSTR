@@ -1,0 +1,299 @@
+import XCTest
+
+/// The core flows, against the demo server: start it with `server/scripts/demo.sh` (port 8090, demo / demodemo).
+/// The app signs in by itself (`-uiTestDemoLogin`) and opens a tab directly (`-uiTestTab`), see `UITestLaunch`.
+/// Tests leave public/private as they find it or don't depend on it, so they can run again any time;
+/// only `testDeletingPublicMemoryMakesItPrivate` uses up one demo memory per run (`demo.sh --reset` brings them back).
+final class FrndstrUITests: XCTestCase {
+    private static let bundleID = "cloud.mallwitz.frndstr"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    // MARK: Tabs
+
+    @MainActor
+    func testFourTabs() throws {
+        let app = launch(.moments)
+        let tabs = app.tabBars.buttons
+        XCTAssertEqual(tabs.count, 4)
+        for name in ["Moments", "Friends", "Journal", "Settings"] {
+            XCTAssertTrue(tabs[name].exists, "\(name) tab missing")
+        }
+    }
+
+    // MARK: Friends
+
+    @MainActor
+    func testFilterByFriendAndBack() throws {
+        let app = launch(.friends)
+        let cards = publicMomentCards(in: app)
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 20))
+
+        let ben = bubble("Ben", in: app)
+        ben.tap()
+        waitUntil("Ben's bubble is selected and only Ben's moments show") {
+            ben.isSelected && !headers(of: cards).isEmpty && headers(of: cards).allSatisfy { $0.hasPrefix("Ben,") }
+        }
+
+        ben.tap()
+        waitUntil("everyone's moments show again") {
+            !ben.isSelected && headers(of: cards).contains { !$0.hasPrefix("Ben,") }
+        }
+    }
+
+    @MainActor
+    func testFeedLoadsMoreWhileScrollingAndRefreshes() throws {
+        let app = launch(.friends)
+        let cards = publicMomentCards(in: app)
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 20))
+
+        // Pull to refresh: the feed is still there afterwards, no error.
+        let scroll = app.scrollViews.firstMatch
+        scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            .press(forDuration: 0.1, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Couldn't load"].exists)
+
+        // One page is 12 (`API.PublicMoments.pageSize`); the demo seed has more, so scrolling must load page two.
+        var seen = Set<String>()
+        for _ in 0..<40 where seen.count <= 12 {
+            seen.formUnion(headers(of: cards))
+            scroll.swipeUp(velocity: .fast)
+        }
+        seen.formUnion(headers(of: cards))
+        XCTAssertGreaterThan(seen.count, 12, "only \(seen.count) public moments after scrolling to the end")
+    }
+
+    @MainActor
+    func testAddFriendsOpens() throws {
+        let app = launch(.friends)
+        let add = app.buttons["addFriendsButton"]
+        XCTAssertTrue(add.waitForExistence(timeout: 20))
+        // "+" is pinned on the left, so it's on screen no matter how many friends there are.
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(add.frame))
+        add.tap()
+        // The friends list: requests to accept or people to add.
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'accept-' OR identifier BEGINSWITH 'add-'"))
+        XCTAssertTrue(row.firstMatch.waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testMakeOwnCardPrivateFromFeed() throws {
+        let app = launch(.journal)
+        // Make sure there's one of your own to make private.
+        openNewestSingleMemory(in: app)
+        if togglePublic(in: app) == "Make private" { _ = togglePublic(in: app) }
+        closeMemory(in: app)
+
+        app.tabBars.buttons["Friends"].tap()
+        bubble("You", in: app).tap()
+        let cards = publicMomentCards(in: app)
+        waitUntil("only your own public moments show") {
+            !headers(of: cards).isEmpty && headers(of: cards).allSatisfy { $0.hasPrefix("You,") }
+        }
+        let before = headers(of: cards)
+
+        let card = cards.firstMatch
+        let header = card.staticTexts.firstMatch.label
+        card.buttons["publicMomentMenu"].tap()
+        let makePrivate = app.buttons["togglePublicButton"].firstMatch
+        XCTAssertTrue(makePrivate.waitForExistence(timeout: 5))
+        XCTAssertEqual(makePrivate.label, "Make private")
+        makePrivate.tap()
+
+        waitUntil("the card is gone from the feed") {
+            let now = headers(of: cards)
+            return !now.contains(header) && now.count == before.count - 1
+                || before.count == 1 && app.descendants(matching: .any)["publicFeedEmpty"].exists
+        }
+    }
+
+    // MARK: Journal
+
+    @MainActor
+    func testJournalMakePublicFromMenu() throws {
+        let app = launch(.journal)
+        openNewestSingleMemory(in: app)
+        let status = app.staticTexts["memoryStatus"]
+
+        // Start from private, whatever the last run left.
+        if togglePublic(in: app) == "Make private" {
+            waitUntil("it says it's private again") { status.exists && status.label.hasPrefix("Private again") }
+            XCTAssertFalse(app.descendants(matching: .any)["publicBadge"].exists)
+            XCTAssertEqual(togglePublic(in: app), "Make public")
+        }
+        waitUntil("it says it's public and shows the badge") {
+            status.exists && status.label.hasPrefix("Public.") && app.descendants(matching: .any)["publicBadge"].exists
+        }
+        // The menu now offers the way back.
+        app.buttons["memoryMenu"].tap()
+        XCTAssertEqual(app.buttons["togglePublicButton"].firstMatch.label, "Make private")
+    }
+
+    @MainActor
+    func testJournalPlayerOffersMakePublicOrPrivate() throws {
+        let app = launch(.journal)
+        let play = app.buttons.matching(identifier: "playMonthButton").allElementsBoundByIndex.last { $0.isHittable }
+        try XCTUnwrap(play, "no month to play").tap()
+
+        let more = app.buttons["playerMoreButton"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        more.tap()
+        let toggle = app.buttons["togglePublicButton"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        let wasPublic = toggle.label == "Make private"
+        toggle.tap()
+
+        // The result shows as an alert and holds playback.
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 15))
+        XCTAssertTrue(alert.label.hasPrefix(wasPublic ? "Private again" : "Public."), "unexpected message: \(alert.label)")
+        alert.buttons.firstMatch.tap()
+        app.buttons["closePlayerButton"].tap()
+    }
+
+    /// Uses up one demo memory per run; skipped once only a few are left (`demo.sh --reset` restores them).
+    @MainActor
+    func testDeletingPublicMemoryMakesItPrivate() throws {
+        let app = launch(.journal)
+        let days = app.descendants(matching: .any).matching(identifier: "memoryDay")
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 40))
+        try XCTSkipIf(days.count < 4, "Only \(days.count) single memories left; run server/scripts/demo.sh --reset")
+
+        openNewestSingleMemory(in: app)
+        if togglePublic(in: app) == "Make private" { _ = togglePublic(in: app) }
+        waitUntil("it's public") { app.descendants(matching: .any)["publicBadge"].exists }
+        closeMemory(in: app)
+
+        app.tabBars.buttons["Friends"].tap()
+        bubble("You", in: app).tap()
+        let cards = publicMomentCards(in: app)
+        waitUntil("your own public moments show") {
+            !headers(of: cards).isEmpty && headers(of: cards).allSatisfy { $0.hasPrefix("You,") }
+        }
+        let before = headers(of: cards).count
+
+        app.tabBars.buttons["Journal"].tap()
+        openNewestSingleMemory(in: app)
+        app.buttons["memoryMenu"].tap()
+        app.buttons["Delete memory"].tap()
+        app.buttons["Delete"].firstMatch.tap()
+
+        app.tabBars.buttons["Friends"].tap()
+        let scroll = app.scrollViews.firstMatch
+        waitUntil("the deleted memory is gone from Friends", timeout: 30) {
+            scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+                .press(forDuration: 0.1, thenDragTo: scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)))
+            sleep(2)
+            return headers(of: cards).count == before - 1
+                || before == 1 && app.descendants(matching: .any)["publicFeedEmpty"].exists
+        }
+    }
+
+    // MARK: Settings
+
+    @MainActor
+    func testEditProfileOpensAndCloses() throws {
+        let app = launch(.settings)
+        let edit = app.buttons["editProfileButton"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 20))
+        edit.tap()
+        let name = app.textFields["displayNameField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Demo")
+        app.buttons["Cancel"].tap()
+        waitUntil("the sheet is closed") { !name.exists && edit.isHittable }
+    }
+
+    // MARK: Moments
+
+    @MainActor
+    func testCameraOpensAndCloses() throws {
+        let app = launch(.moments)
+        let plus = app.buttons["newMomentButton"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 20))
+        plus.tap()
+        let close = app.buttons["closeCaptureButton"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        close.tap()
+        waitUntil("the camera is closed") { !close.exists && plus.isHittable }
+    }
+
+    // MARK: Helpers
+
+    private enum Tab: String { case moments, friends, journal, settings }
+
+    @MainActor
+    private func launch(_ tab: Tab) -> XCUIApplication {
+        // By bundle ID: the target has no "Target Application" set; the app is installed as a test dependency.
+        let app = XCUIApplication(bundleIdentifier: Self.bundleID)
+        app.launchArguments = ["-uiTestDemoLogin", "-uiTestTab", tab.rawValue]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 40),
+                      "Not signed in. Is the demo server running (server/scripts/demo.sh)?")
+        return app
+    }
+
+    @MainActor
+    private func publicMomentCards(in app: XCUIApplication) -> XCUIElementQuery {
+        app.otherElements.matching(identifier: "publicMomentCard")
+    }
+
+    /// Each card's header reads "Name, date[, ·, place]"; "You, …" on your own.
+    @MainActor
+    private func headers(of cards: XCUIElementQuery) -> [String] {
+        cards.allElementsBoundByIndex.compactMap { $0.exists ? $0.staticTexts.firstMatch.label : nil }
+    }
+
+    @MainActor
+    private func bubble(_ name: String, in app: XCUIApplication) -> XCUIElement {
+        let bubble = app.buttons.matching(identifier: "friendFilterBubble").matching(NSPredicate(format: "label == %@", name)).firstMatch
+        XCTAssertTrue(bubble.waitForExistence(timeout: 20), "no \(name) in the friends bar")
+        return bubble
+    }
+
+    /// Opens the newest day with exactly one memory (several open the player instead).
+    @MainActor
+    private func openNewestSingleMemory(in app: XCUIApplication) {
+        let days = app.descendants(matching: .any).matching(identifier: "memoryDay")
+        // Memories come back from the server backup on first sign-in.
+        XCTAssertTrue(days.firstMatch.waitForExistence(timeout: 40), "no memories in Journal")
+        let day = days.allElementsBoundByIndex.last { $0.isHittable }
+        XCTAssertNotNil(day, "no memory on screen")
+        day?.tap()
+        XCTAssertTrue(app.buttons["memoryMenu"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func closeMemory(in app: XCUIApplication) {
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["memoryMenu"].waitForNonExistence(timeout: 5))
+    }
+
+    /// Taps "Make public" / "Make private" in the memory's menu; returns what it said, after it finished.
+    @MainActor
+    @discardableResult
+    private func togglePublic(in app: XCUIApplication) -> String {
+        app.buttons["memoryMenu"].tap()
+        let toggle = app.buttons["togglePublicButton"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        let label = toggle.label
+        toggle.tap()
+        let status = app.staticTexts["memoryStatus"]
+        let expected = label == "Make public" ? "Public." : "Private again"
+        waitUntil("\(label) finished") { status.exists && status.label.hasPrefix(expected) }
+        return label
+    }
+
+    @MainActor
+    private func waitUntil(_ description: String, timeout: TimeInterval = 15, _ condition: () -> Bool) {
+        let deadline = Date.now.addingTimeInterval(timeout)
+        while Date.now < deadline {
+            if condition() { return }
+            RunLoop.current.run(until: .now.addingTimeInterval(0.5))
+        }
+        XCTFail("Timed out waiting until \(description)")
+    }
+}

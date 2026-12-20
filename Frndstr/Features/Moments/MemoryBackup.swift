@@ -25,7 +25,12 @@ final class MemoryBackup {
     func sync(using app: AppModel, force: Bool = false) async -> Int {
         if let running { return await running.value }
         if !force, let lastSync, Date.now.timeIntervalSince(lastSync) < Self.minimumInterval { return 0 }
-        guard Self.isEnabled, let client = app.client, let me = app.currentUser else { return 0 }
+        guard let client = app.client, let me = app.currentUser else { return 0 }
+        // Deletes still go out with backup off: they also take a deleted memory out of the Friends feed.
+        guard Self.isEnabled else {
+            await Self.flushDeletes(client: client)
+            return 0
+        }
 
         let task = Task { await Self.run(client: client, archive: MomentArchive.forUser(me.id)) }
         running = task

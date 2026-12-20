@@ -55,6 +55,15 @@ final class AppModel {
         }
     }
 
+    #if DEBUG
+    /// Previews and image tests: signed in as `user`, no server (so `client` is nil and nothing hits the network),
+    /// and nothing read from or written to UserDefaults or the Keychain.
+    init(preview user: UserDTO, instanceName: String = "Frndstr Preview") {
+        self.currentUser = user
+        self.instanceName = instanceName
+    }
+    #endif
+
     // MARK: Server
 
     /// Pass `access` for servers behind Cloudflare Access (e.g. a Cloudflare Tunnel).

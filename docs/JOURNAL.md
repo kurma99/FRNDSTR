@@ -4,6 +4,36 @@ Newest entries on top. For each session: what was done, decisions made (and why)
 
 ---
 
+## 2026-12-20 — M10.2: faster UI verification (and the first real check of M10b)
+
+**Done**
+- `Core/PreviewData.swift` (Debug only): people, friends, live/locked moments, public moments, streaks and a throwaway Journal archive, all real `FrndstrAPI` DTOs. Models get small `#if DEBUG` `init(preview:)`s; `FriendsFeedView` takes an optional feed model + filter, `MemoriesView` an optional archive, `MemoryDetailView` a starting status. `RemoteImage` serves `preview/…` paths synchronously, so previews and `ImageRenderer` show photos without a server.
+- 15 `#Preview`s (Moments, Friends, Journal, send step, Settings), all rendered with `RenderPreview` in light, dark and AX 3.
+- `PreviewImageTests`: friends bar, public moment cards (own live / own public / friend's), empty states and the locked placeholder as PNG attachments, light + dark.
+- `FrndstrUITests` with `-uiTestDemoLogin` / `-uiTestTab` (`Core/UITestLaunch.swift`): 10 flows against `demo.sh`, all green. The demo seed got 12 older public moments so the feed has a second page.
+- "How to verify UI" in PLAN §5.
+
+**M10b, checked in the app for the first time**
+- Works: feed cards with "Public" / "Friends see it in …" badges, the "…" › Make private on your own card (card disappears), filtering by a person and back, loading more while scrolling, pull to refresh, Journal Make public / private in the menu (status message + badge) and in the player (alert), deleting a public memory makes it private.
+- Only seen in previews: the "Keep public" toggle in the send step (sending needs the photo picker in the simulator).
+- Problems found (not fixed):
+  - Large text (AX 3): the Friends card header wraps the date into a narrow column and cuts the place ("Kiel, G…"); the Moments status card breaks "Today's moment time" into syllables; Journal weekday headers wrap ("MO/N"); the send button truncates ("Send to all frien…", fixed 30 pt height).
+  - With four friends the "+" (Add friends) is off screen at the end of the bar, and the selected person's ring (yellow gradient vs. grey) is easy to miss.
+  - From reading the code, not reproduced: deleting a memory only makes it private if Journal already knows it's public (`PublicMoments.shared.ids`, loaded when Journal opens). If that load failed (offline), the public copy stays on the server and can then only be made private from the Friends card.
+
+**Decisions**
+- **Previews over simulator tapping**: a preview renders in ~2 s and can be checked in light/dark/large text by overriding the canvas variants, so no extra `#Preview` per theme is needed.
+- **Tiny test hooks instead of workarounds in tests**: `ImageRenderer` crashes on a `Menu` (AttributeGraph precondition) and draws nothing for a `ScrollView`, so `PublicMomentCard(showsMenu:)` and `FriendsBar(scrolls:)` exist; app behavior is unchanged with the defaults.
+- **UI tests launch the app by bundle ID**: the UI test target has no "Target Application" set; the app is still built and installed as a test dependency. Tests tolerate leftover public/private state instead of resetting the server.
+- **UI-test mode skips the notification prompt** (it would cover the app); everything else behaves as in a normal Debug build.
+
+**Problems**
+- Xcode didn't write the new target to disk until it was saved by hand, and the target had to be added to the test plan in Xcode (the tools can't edit test plans).
+- `ImageRenderer.uiImage` returned an image without a `CGImage` inside the test host; reading `renderer.cgImage` works.
+- A preview thunk failed with "ambiguous use of `__designTimeSelection`" on an inline `Menu` with modifiers; moving the menu into its own property fixed it.
+
+---
+
 ## 2026-12-19 — M10b: public moments replace Highlights
 
 **Done**

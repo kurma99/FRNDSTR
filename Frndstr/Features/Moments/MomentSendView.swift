@@ -372,3 +372,21 @@ struct MomentSendView: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Send step, Keep public on") {
+    @Previewable @State var options = ShareOptions(audience: .allFriends, selected: [], shareAsPost: false,
+                                                   keepPublic: true, saveToPhotos: true, addLocation: false)
+    MomentSendView(moment: PreviewData.editedMoment, options: $options, location: MomentLocation(),
+                   model: PreviewData.momentsModel(PreviewData.emptyFeed), friends: PreviewData.friendsModel()) {}
+        .previewEnvironment()
+}
+
+#Preview("Send step, selected friends") {
+    @Previewable @State var options = ShareOptions(audience: .selectedFriends, selected: [PreviewData.anna.id],
+                                                   shareAsPost: false, saveToPhotos: false, addLocation: false)
+    MomentSendView(moment: PreviewData.editedMoment, options: $options, location: MomentLocation(),
+                   model: PreviewData.momentsModel(PreviewData.emptyFeed), friends: PreviewData.friendsModel()) {}
+        .previewEnvironment()
+}
+#endif

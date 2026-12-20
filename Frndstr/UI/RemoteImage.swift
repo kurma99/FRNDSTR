@@ -10,12 +10,21 @@ struct RemoteImage: View {
     @State private var image: UIImage?
     @State private var failed = false
 
+    /// Previews and image tests have no server: sample paths resolve to `PreviewData` images right away
+    /// (synchronously, because `ImageRenderer` never runs `.task`).
+    private var shownImage: UIImage? {
+        #if DEBUG
+        if image == nil, let sample = PreviewData.image(for: path) { return sample }
+        #endif
+        return image
+    }
+
     var body: some View {
         // Avatars pass `showsFailureIcon: false` and keep their initials visible underneath.
         Rectangle()
             .fill(showsFailureIcon ? Color(.secondarySystemBackground) : .clear)
             .overlay {
-                if let image {
+                if let image = shownImage {
                     Image(uiImage: image)
                         .resizable()
                         .aspectRatio(contentMode: contentMode)

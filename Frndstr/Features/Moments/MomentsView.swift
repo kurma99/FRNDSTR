@@ -246,9 +246,10 @@ struct MomentsView: View {
     }
 }
 
-/// Round avatar with a story ring, like Instagram: gradient = new, grey = seen, lock = post first.
+/// Round avatar with a story ring, like Instagram: gradient = new, grey = seen, lock = post first,
+/// thick gradient + check mark = selected (the Friends feed filter).
 struct StoryBubble: View {
-    enum RingState { case unseen, seen, locked, empty }
+    enum RingState { case unseen, seen, locked, empty, selected }
 
     let user: UserDTO
     let title: String
@@ -269,6 +270,12 @@ struct StoryBubble: View {
                                 .foregroundStyle(Theme.onPrimary)
                                 .frame(width: 22, height: 22)
                                 .glassEffect(.regular.tint(Theme.primary), in: .circle)
+                        } else if state == .selected {
+                            Image(systemName: "checkmark")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(Theme.onPrimary)
+                                .frame(width: 24, height: 24)
+                                .glassEffect(.regular.tint(Theme.primary), in: .circle)
                         } else if state == .locked {
                             Image(systemName: "lock.fill")
                                 .font(.caption2.weight(.bold))
@@ -277,7 +284,7 @@ struct StoryBubble: View {
                         }
                     }
                 Text(title)
-                    .font(.caption)
+                    .font(.caption.weight(state == .selected ? .semibold : .regular))
                     .lineLimit(1)
                     .frame(maxWidth: 76)
             }
@@ -292,6 +299,8 @@ struct StoryBubble: View {
         switch state {
         case .unseen, .locked:
             Circle().strokeBorder(Theme.brandGradient, lineWidth: 3)
+        case .selected:
+            Circle().strokeBorder(Theme.brandGradient, lineWidth: 5)
         case .seen:
             Circle().strokeBorder(.secondary.opacity(0.4), lineWidth: 1.5)
         case .empty:
@@ -305,6 +314,7 @@ struct StoryBubble: View {
         case .seen: String(localized: "Seen")
         case .locked: String(localized: "Locked until you share yours")
         case .empty: String(localized: "No moment yet, tap to take one")
+        case .selected: String(localized: "Selected, tap again to show everyone")
         }
     }
 }
@@ -479,3 +489,21 @@ private struct TimeLeftBadge: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Empty") {
+    MomentsView(model: PreviewData.momentsModel(PreviewData.emptyFeed, streaks: []),
+                friends: PreviewData.friendsModel(withFriends: false))
+        .previewEnvironment()
+}
+
+#Preview("Posted") {
+    MomentsView(model: PreviewData.momentsModel(PreviewData.postedFeed), friends: PreviewData.friendsModel())
+        .previewEnvironment()
+}
+
+#Preview("Friends' moments locked") {
+    MomentsView(model: PreviewData.momentsModel(PreviewData.lockedFeed), friends: PreviewData.friendsModel())
+        .previewEnvironment()
+}
+#endif

@@ -16,6 +16,13 @@ final class PublicMoments {
 
     func isPublic(_ id: UUID) -> Bool { ids.contains(id) }
 
+    #if DEBUG
+    /// Previews and image tests: which archive IDs count as public, without asking the server.
+    func setPreviewIDs(_ ids: Set<UUID>) {
+        self.ids = ids
+    }
+    #endif
+
     func refresh(using app: AppModel) async {
         guard let client = app.client else { return }
         do {

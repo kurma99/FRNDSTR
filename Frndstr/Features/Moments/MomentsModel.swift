@@ -23,6 +23,17 @@ final class MomentsModel {
         viewedIDs = Set(stored.compactMap(UUID.init(uuidString:)))
     }
 
+    #if DEBUG
+    /// Previews and image tests: already loaded, no network, nothing marked as viewed.
+    init(preview feed: MomentsFeed, streaks: [StreakDTO] = [], momentTime: Date? = nil) {
+        self.feed = feed
+        self.streaks = streaks
+        self.momentTime = momentTime
+        self.hasLoaded = true
+        self.viewedIDs = []
+    }
+    #endif
+
     var hasPostedToday: Bool { feed?.hasPostedToday ?? false }
     var received: [MomentDTO] { feed?.received ?? [] }
     var sent: [MomentDTO] { feed?.sent ?? [] }

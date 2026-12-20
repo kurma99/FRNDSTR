@@ -133,6 +133,27 @@ struct PublicMomentTests {
         }
     }
 
+    @Test func deletingTheMemoryAlsoMakesItPrivate() async throws {
+        try await withTestApp { app, dir in
+            let anna = try await signUp(app, username: "anna")
+            let ben = try await signUp(app, username: "ben")
+            try await befriend(app, anna, ben)
+            let jpeg = try await makeSample("p.jpg", in: dir, args: ["-f", "lavfi", "-i", "color=green:s=64x64", "-frames:v", "1"])
+            let id = UUID()
+            _ = try decoded(PublicMomentDTO.self, try await makePublic(app, token: anna, jpeg: jpeg, id: id, takenAt: .now - 2 * day))
+
+            // Not Anna's: Ben's delete leaves it alone.
+            #expect(try await request(app, .DELETE, API.Path.memory(id), token: ben).status == .notFound)
+            #expect(try await feed(app, token: ben).items.map(\.id) == [id])
+
+            // No backup of it (backup off), but the public copy still goes.
+            #expect(try await request(app, .DELETE, API.Path.memory(id), token: anna).status == .noContent)
+            #expect(try await feed(app, token: ben).items.isEmpty)
+            #expect(!FileManager.default.fileExists(atPath: PublicMoment.directory(for: id, in: app)))
+            #expect(try await request(app, .DELETE, API.Path.memory(id), token: anna).status == .notFound)
+        }
+    }
+
     @Test func paginatesNewestFirstAndFiltersByUser() async throws {
         try await withTestApp { app, dir in
             let anna = try await signUp(app, username: "anna")

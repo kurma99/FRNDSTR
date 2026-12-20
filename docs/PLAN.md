@@ -276,13 +276,14 @@ Old builds must never meet a server that changed under them and half-break; they
 - [x] Takeout includes public moments instead of Highlights
   - Verified by tests (server: friends only, 24h rule incl. photos, pagination with ties, user filter, idempotent make public/private, Highlight migration, takeout, seed; app: archive lookup, old outbox entries; API: DTO round trip) and against the demo server with curl. Not yet checked by hand in the simulator.
 
-**M10.2 — Faster UI verification (next, right after M10b)**
+**M10.2 — Faster UI verification** ✅ (2026-12-20)
 Checking UI by having an agent tap through the simulator takes minutes per check and breaks easily. Make it the last step before a TestFlight build, not the default.
-- [ ] Preview sample data (`PreviewData`: users, friends, live/locked moments, public moments, streaks) and `#Preview`s for the main states: Moments (empty / posted / locked friends), Friends (no friends / filter selected / feed with cards), Journal, Settings. Checked with `RenderPreview` in seconds, light + dark + large text
-- [ ] A few `ImageRenderer` snapshot tests in Swift Testing for fixed views (friends bar, public moment card, empty states), saved as PNG attachments
-- [ ] UI test target (XCUIAutomation) with a launch argument (`-uiTestDemoLogin`) that signs in to the demo server (`server/scripts/demo.sh`) and can open a given tab directly. Flows: 4 tabs visible → filter by a friend and back → open Add friends → Settings › Edit profile → open and close the camera
-- [ ] Note in this plan / CLAUDE.md how to verify: previews first, UI tests for flows, manual simulator tapping only before a TestFlight build
+- [x] Preview sample data (`Core/PreviewData.swift`, Debug only: users, friends, live/locked moments, public moments, streaks, a Journal archive) and `#Preview`s for the main states: Moments (empty / posted / locked friends), Friends (no friends / feed with cards / filter selected / your own cards with their badges / nothing public), Journal (calendar, empty, memory private / made public), the send step with "Keep public", Settings. Checked with `RenderPreview` in seconds, light + dark + large text
+- [x] `ImageRenderer` tests in Swift Testing (`PreviewImageTests`) for the friends bar, public moment cards and the empty states, light + dark, saved as PNG attachments
+- [x] UI test target `FrndstrUITests` (XCUIAutomation) with `-uiTestDemoLogin` (signs in to the demo server, `server/scripts/demo.sh`) and `-uiTestTab <moments|friends|journal|settings>` (`Core/UITestLaunch.swift`). Flows: 4 tabs, filter by a friend and back, paging + pull to refresh, Add friends, own card › Make private, Journal Make public (menu and player), deleting a public memory makes it private, Settings › Edit profile, open and close the camera
+- [x] "How to verify UI" in §5
 - **Done when:** a layout change can be checked in under a minute, and the UI tests run green with `RunSomeTests`.
+  - Verified: 15 previews render in light, dark and AX 3 (≈2 s each once built); image tests and 10 UI tests green; existing tests still pass (54 app + 3 new, 56 server, 4 FrndstrAPI). This was also the first check of M10b in the app (see JOURNAL).
 
 **M10.3 — Reactions & comments on moments (before M10c)**
 The reactions and comments from the old feed move over to moments, so the social part isn't lost when posts go away.
@@ -296,6 +297,17 @@ The reactions and comments from the old feed move over to moments, so the social
 - [ ] Open questions (decide before building): who sees comments on a live moment — everyone it was sent to, or only the sender and the commenter? Can you comment on your own moment?
 - **Done when:** a friend reacts and comments on your moment, you get notified, and both show up on the moment; after 24h a private moment's comments are gone and a public one's are still there.
 
+**M10.4 — Large text (low priority)**
+Only matters at the extra-large accessibility text sizes (AX3+); normal sizes are fine. Found by the M10.2 previews.
+- [ ] Friends card header: date squeezed, place cut off ("Kiel, G…") → stack date and place on two lines at accessibility sizes
+- [ ] Moments status card: "Today's moment time" breaks into syllables
+- [ ] Journal weekday headers wrap ("MO/N") → single-letter weekdays at large sizes
+- [ ] Send button truncates ("Send to all frien…")
+
+**M10.5 — Streak "today" used a stale time zone** ✅ (2026-12-20)
+- [x] Bug: the server only saved someone's time zone when they called the streaks / moment-time / moment endpoints. Until then a friend counted as being in the instance zone, so between 00:00 and 11:00 UTC "sent today" could be wrong for pairs far apart (caught by `todayIsTheEarlierOfTheTwoDates`, which failed depending on the time of day). Also hit anyone who travelled and hadn't opened Moments since
+- [x] Fix: every authenticated request remembers the zone the app reports (`TokenAuthenticator`); it's only written when it changes
+
 **M10c — Cleanup**
 - [ ] App: delete Feed, Compose, Profile, Highlights, post endpoints/DTOs, "Share as a post" setting (keep what M10.3 moved to `Features/Social/`)
 - [ ] Server: stop serving post creation, feed, comments and reactions on posts; keep the post tables for takeout only and drop them later in their own migration
@@ -307,6 +319,12 @@ The reactions and comments from the old feed move over to moments, so the social
 - **Server:** Swift Testing / XCTVapor tests per controller (auth, pagination, moment expiry, streak logic with a fixed clock). Smoke test: `docker compose up` + `curl /api/health`.
 - **iOS:** Swift Testing for the metadata writer (write → read back → assert IPTC caption + GPS) and the API client (mocked `URLProtocol`); XCUIAutomation for onboarding + posting. Multi-cam needs a physical device. Local notifications and background refresh can be tested in the simulator/debugger.
 - **End-to-end:** two accounts on two devices against the real compose deployment over Tailscale.
+
+### How to verify UI (since M10.2)
+1. **Previews first.** Every main screen has `#Preview`s fed by `PreviewData` (no server needed). Render them with `RenderPreview` and override *Color Scheme* (dark) and *Dynamic Type* (e.g. AX 3) to check both themes and large text; that's seconds per state. New screens or states get a preview (and sample data in `PreviewData` if needed). Views that load their own data take an optional injected model or archive instead (see `FriendsFeedView`, `MemoriesView`).
+2. **Image tests for fixed pieces.** `PreviewImageTests` renders small views with `ImageRenderer` into PNG attachments (no reference images). `ImageRenderer` can't draw a `ScrollView` or a `Menu`, hence `FriendsBar(scrolls:)` and `PublicMomentCard(showsMenu:)`.
+3. **UI tests for flows.** Start `server/scripts/demo.sh` (port 8090; `--reset` for fresh data), then run `FrndstrUITests` with `RunSomeTests`. The app signs in by itself (`-uiTestDemoLogin`), opens the tab it's told (`-uiTestTab`), and skips the notification prompt. Tests use `accessibilityIdentifier`s and survive whatever public/private state the last run left; `testDeletingPublicMemoryMakesItPrivate` uses up one demo memory per run and skips itself once few are left.
+4. **Tapping by hand in the simulator** only right before a TestFlight build, for what can't be automated: the real dual camera (device only), the photo-picker send path, notifications (tapping a banner), Photos saving and the takeout zip in the share sheet.
 
 ## 6. Splitting the server into its own repo
 - `server/` is fully self-contained (own `Package.swift`, `Dockerfile`, compose file, README, `.gitignore` for `data/`, `.env`, `*.p8`) and never references `../`.

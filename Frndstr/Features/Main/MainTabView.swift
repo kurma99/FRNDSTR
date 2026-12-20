@@ -9,7 +9,7 @@ struct MainTabView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selection: AppTab = .moments
+    @State private var selection: AppTab = UITestLaunch.initialTab ?? .moments
     @State private var friends = FriendsModel()
     @State private var moments = MomentsModel()
     @State private var routedPost: PostDTO?
@@ -88,7 +88,8 @@ struct MainTabView: View {
             await app.refreshCurrentUser()
             await app.refreshConfig()
             await moments.refresh(using: app)
-            await Notifier.shared.requestAuthorizationIfNeeded()
+            // The system prompt would cover the app during UI tests.
+            if !UITestLaunch.isActive { await Notifier.shared.requestAuthorizationIfNeeded() }
             await Notifier.shared.sync(using: app)
             if let route = app.pendingRoute { open(route) }
         }

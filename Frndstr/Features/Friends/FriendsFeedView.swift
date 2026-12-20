@@ -1,7 +1,7 @@
 import FrndstrAPI
 import SwiftUI
 
-/// Friends tab: everyone's icon in a bar on top (you, then your friends, then "+" to add more),
+/// Friends tab: everyone's icon in a bar on top ("+" to add friends, then you, then your friends),
 /// and below it the moments people chose to keep public. Tapping an icon shows only that
 /// person's moments; tapping it again shows everyone again.
 struct FriendsFeedView: View {
@@ -10,7 +10,14 @@ struct FriendsFeedView: View {
     @Environment(AppModel.self) private var app
     /// Whose public moments the feed shows; nil = everyone.
     @State private var filter: UUID?
-    @State private var feedModel = PublicFeedModel()
+    @State private var feedModel: PublicFeedModel
+
+    /// `feedModel` and `filter` let previews start with a loaded feed or a person selected.
+    init(friends: FriendsModel, feedModel: PublicFeedModel = PublicFeedModel(), filter: UUID? = nil) {
+        self.friends = friends
+        _feedModel = State(initialValue: feedModel)
+        _filter = State(initialValue: filter)
+    }
 
     private var filteredUser: UserDTO? {
         guard let filter else { return nil }
@@ -22,7 +29,8 @@ struct FriendsFeedView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 24) {
-                    friendsBar
+                    FriendsBar(me: app.currentUser, friends: friends.overview.friends,
+                               incomingCount: friends.incomingCount, filter: $filter)
                     feed
                 }
                 .padding(.vertical, 12)
@@ -47,61 +55,6 @@ struct FriendsFeedView: View {
             .task(id: filter) { await feedModel.show(user: filter, using: app) }
             .frndstrDestinations()
         }
-    }
-
-    // MARK: Friends bar
-
-    private var friendsBar: some View {
-        ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 14) {
-                if let me = app.currentUser {
-                    bubble(for: me, title: String(localized: "You"))
-                }
-                ForEach(friends.overview.friends) { friend in
-                    bubble(for: friend, title: friend.displayName)
-                }
-                addFriendsButton
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 4)
-        }
-        .scrollIndicators(.hidden)
-    }
-
-    /// The selected person gets the colored ring; everyone else a plain one.
-    private func bubble(for user: UserDTO, title: String) -> some View {
-        StoryBubble(user: user, title: title, state: filter == user.id ? .unseen : .seen) {
-            withAnimation(.smooth) { filter = filter == user.id ? nil : user.id }
-        }
-        .accessibilityAddTraits(filter == user.id ? .isSelected : [])
-        .accessibilityIdentifier("friendFilterBubble")
-    }
-
-    private var addFriendsButton: some View {
-        NavigationLink(value: FriendsDestination()) {
-            VStack(spacing: 6) {
-                Image(systemName: "plus")
-                    .font(.title2.weight(.semibold))
-                    .frame(width: 70, height: 70)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .overlay(alignment: .topTrailing) {
-                        // Open friend requests.
-                        if friends.incomingCount > 0 {
-                            Text(friends.incomingCount, format: .number)
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(.white)
-                                .frame(minWidth: 20, minHeight: 20)
-                                .background(.red, in: .capsule)
-                        }
-                    }
-                Text("Add")
-                    .font(.caption)
-                    .lineLimit(1)
-            }
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Add friends")
-        .accessibilityIdentifier("addFriendsButton")
     }
 
     // MARK: Feed
@@ -131,28 +84,110 @@ struct FriendsFeedView: View {
             ContentUnavailableView("Couldn't load", systemImage: "wifi.exclamationmark", description: Text(error))
                 .padding(.top, 40)
         } else {
-            emptyState
+            PublicFeedEmptyState(user: filteredUser, isMe: filteredUser?.id == app.currentUser?.id)
+                .padding(.top, 40)
         }
     }
+}
 
-    /// Nothing public (yet) for everyone, or for the selected person.
-    private var emptyState: some View {
-        Group {
-            if let user = filteredUser {
-                ContentUnavailableView(
-                    "No public moments yet",
-                    systemImage: "photo.on.rectangle.angled",
-                    description: Text(user.id == app.currentUser?.id
-                                      ? "Moments you keep public show up here for your friends, 24 hours after you took them."
-                                      : "Moments \(user.displayName) keeps public show up here."))
+/// "+" to add friends pinned on the left, then you and your friends (these scroll). Tapping someone
+/// filters the feed to them (thick ring + check mark), tapping them again shows everyone.
+/// The "+" doesn't scroll away, so it stays reachable with many friends.
+struct FriendsBar: View {
+    let me: UserDTO?
+    let friends: [UserDTO]
+    let incomingCount: Int
+    @Binding var filter: UUID?
+    /// `false` for image tests: `ImageRenderer` can't draw a `ScrollView`.
+    var scrolls = true
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            addFriendsButton
+                .padding(.leading, 16)
+                .padding(.trailing, 14)
+            if scrolls {
+                ScrollView(.horizontal) { people }
+                    .scrollIndicators(.hidden)
             } else {
-                ContentUnavailableView(
-                    "No public moments yet",
-                    systemImage: "photo.on.rectangle.angled",
-                    description: Text("Moments you and your friends keep public show up here, 24 hours after they were taken."))
+                people
             }
         }
-        .padding(.top, 40)
+        .padding(.vertical, 4)
+    }
+
+    private var people: some View {
+        HStack(alignment: .top, spacing: 14) {
+            if let me {
+                bubble(for: me, title: String(localized: "You"))
+            }
+            ForEach(friends) { friend in
+                bubble(for: friend, title: friend.displayName)
+            }
+        }
+        .padding(.trailing, 16)
+        // Room for the selected ring's check mark, which sits on the edge.
+        .padding(.vertical, 2)
+    }
+
+    /// The selected person gets the thick ring and a check mark; everyone else a plain one.
+    private func bubble(for user: UserDTO, title: String) -> some View {
+        StoryBubble(user: user, title: title, state: filter == user.id ? .selected : .seen) {
+            withAnimation(.smooth) { filter = filter == user.id ? nil : user.id }
+        }
+        .accessibilityAddTraits(filter == user.id ? .isSelected : [])
+        .accessibilityIdentifier("friendFilterBubble")
+    }
+
+    private var addFriendsButton: some View {
+        NavigationLink(value: FriendsDestination()) {
+            VStack(spacing: 6) {
+                Image(systemName: "plus")
+                    .font(.title2.weight(.semibold))
+                    .frame(width: 70, height: 70)
+                    .glassEffect(.regular.interactive(), in: .circle)
+                    .overlay(alignment: .topTrailing) {
+                        // Open friend requests.
+                        if incomingCount > 0 {
+                            Text(incomingCount, format: .number)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(.white)
+                                .frame(minWidth: 20, minHeight: 20)
+                                .background(.red, in: .capsule)
+                        }
+                    }
+                Text("Add")
+                    .font(.caption)
+                    .lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Add friends")
+        .accessibilityIdentifier("addFriendsButton")
+    }
+}
+
+/// Nothing public (yet) for everyone (`user` nil), for you, or for the selected friend.
+struct PublicFeedEmptyState: View {
+    let user: UserDTO?
+    var isMe = false
+
+    var body: some View {
+        if let user {
+            ContentUnavailableView(
+                "No public moments yet",
+                systemImage: "photo.on.rectangle.angled",
+                description: Text(isMe
+                                  ? "Moments you keep public show up here for your friends, 24 hours after you took them."
+                                  : "Moments \(user.displayName) keeps public show up here."))
+            .accessibilityIdentifier("publicFeedEmpty")
+        } else {
+            ContentUnavailableView(
+                "No public moments yet",
+                systemImage: "photo.on.rectangle.angled",
+                description: Text("Moments you and your friends keep public show up here, 24 hours after they were taken."))
+            .accessibilityIdentifier("publicFeedEmpty")
+        }
     }
 }
 
@@ -162,6 +197,8 @@ struct FriendsFeedView: View {
 struct PublicMomentCard: View {
     let moment: PublicMomentDTO
     let isOwn: Bool
+    /// `false` for image tests: `ImageRenderer` crashes on a `Menu`.
+    var showsMenu = true
     var onMadePrivate: () -> Void
 
     @Environment(AppModel.self) private var app
@@ -192,6 +229,8 @@ struct PublicMomentCard: View {
         } message: {
             Text(errorMessage ?? "")
         }
+        // One container per card, so UI tests can count cards and find the menu inside one.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("publicMomentCard")
     }
 
@@ -203,18 +242,24 @@ struct PublicMomentCard: View {
             }
             .accessibilityElement(children: .combine)
             Spacer()
-            if isOwn {
-                Menu {
-                    PublicToggleButton(isPublic: true, action: makePrivate)
-                } label: {
-                    Label("More", systemImage: "ellipsis")
-                        .labelStyle(.iconOnly)
-                        .frame(width: 32, height: 32)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
+            if isOwn && showsMenu {
+                moreMenu
             }
         }
+    }
+
+    /// Your own cards: "Make private".
+    private var moreMenu: some View {
+        Menu {
+            PublicToggleButton(isPublic: true, action: makePrivate)
+        } label: {
+            Label("More", systemImage: "ellipsis")
+                .labelStyle(.iconOnly)
+                .frame(width: 32, height: 32)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .accessibilityIdentifier("publicMomentMenu")
     }
 
     private var info: some View {
@@ -245,3 +290,38 @@ struct PublicMomentCard: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Feed with cards") {
+    FriendsFeedView(friends: PreviewData.friendsModel(incoming: [PreviewData.emil]),
+                    feedModel: PreviewData.publicFeedModel())
+        .previewEnvironment()
+}
+
+#Preview("No friends") {
+    FriendsFeedView(friends: PreviewData.friendsModel(withFriends: false), feedModel: PreviewData.publicFeedModel([]))
+        .previewEnvironment()
+}
+
+#Preview("Filter: Anna") {
+    let anna = PreviewData.anna
+    FriendsFeedView(friends: PreviewData.friendsModel(),
+                    feedModel: PreviewData.publicFeedModel(PreviewData.publicMoments.filter { $0.owner == anna }, user: anna.id),
+                    filter: anna.id)
+        .previewEnvironment()
+}
+
+#Preview("Filter: you (badges)") {
+    let me = PreviewData.me
+    FriendsFeedView(friends: PreviewData.friendsModel(),
+                    feedModel: PreviewData.publicFeedModel([PreviewData.ownLivePublic, PreviewData.ownPublic], user: me.id),
+                    filter: me.id)
+        .previewEnvironment()
+}
+
+#Preview("Filter: nothing public") {
+    FriendsFeedView(friends: PreviewData.friendsModel(), feedModel: PreviewData.publicFeedModel([], user: PreviewData.dani.id),
+                    filter: PreviewData.dani.id)
+        .previewEnvironment()
+}
+#endif

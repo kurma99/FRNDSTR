@@ -1,0 +1,53 @@
+import Foundation
+import FrndstrAPI
+
+/// Launch arguments for the UI tests (`FrndstrUITests`), Debug builds only:
+/// - `-uiTestDemoLogin` signs in to the demo server (`server/scripts/demo.sh`) as demo / demodemo.
+///   `-uiTestServer <address>` overrides the address (default `localhost:8090`).
+/// - `-uiTestTab <moments|friends|journal|settings>` opens that tab right away.
+/// UI-test runs also skip the notification permission prompt, which would cover the app.
+enum UITestLaunch {
+    #if DEBUG
+    private static let arguments = ProcessInfo.processInfo.arguments
+    #else
+    private static let arguments: [String] = []
+    #endif
+
+    static var isActive: Bool { wantsDemoLogin || initialTab != nil }
+
+    static var wantsDemoLogin: Bool { arguments.contains("-uiTestDemoLogin") }
+
+    static var serverAddress: String { value(after: "-uiTestServer") ?? "localhost:8090" }
+
+    static var initialTab: MainTabView.AppTab? {
+        switch value(after: "-uiTestTab") {
+        case "moments": .moments
+        case "friends": .friends
+        case "journal": .journal
+        case "settings": .settings
+        default: nil
+        }
+    }
+
+    static let username = "demo"
+    static let password = "demodemo"
+
+    /// Signs in as demo on the demo server, unless that's already the session (keeps launches fast).
+    static func signInIfRequested(_ app: AppModel) async {
+        guard wantsDemoLogin else { return }
+        let expected = ServerAddress.parse(serverAddress)
+        if app.phase == .signedIn, app.serverURL == expected, app.currentUser?.username == username { return }
+        if app.phase != .connect { app.disconnectServer() }
+        do {
+            try await app.connect(to: serverAddress)
+            try await app.login(username: username, password: password)
+        } catch {
+            print("UITestLaunch: demo sign-in failed: \(error)")
+        }
+    }
+
+    private static func value(after flag: String) -> String? {
+        guard let index = arguments.firstIndex(of: flag), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
+    }
+}

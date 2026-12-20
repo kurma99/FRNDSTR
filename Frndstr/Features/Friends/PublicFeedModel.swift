@@ -14,6 +14,17 @@ final class PublicFeedModel {
 
     var canLoadMore: Bool { hasLoaded && nextCursor != nil && !isLoading }
 
+    init() {}
+
+    #if DEBUG
+    /// Previews and image tests: one loaded page for `user` (nil = everyone), no network.
+    init(preview items: [PublicMomentDTO], user: UUID? = nil) {
+        self.items = items
+        self.user = user
+        self.hasLoaded = true
+    }
+    #endif
+
     /// Starts over for another person (or everyone); a page still loading for the old filter is dropped.
     func show(user: UUID?, using app: AppModel) async {
         if user != self.user {
