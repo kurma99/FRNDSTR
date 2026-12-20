@@ -28,6 +28,8 @@ func configure(_ app: Application, config: AppConfig = .fromEnvironment()) async
     // Out of milestone order on purpose: `AddUserAdmin` queries the `User` model, so every one
     // of its columns has to exist by the time it runs on a fresh database.
     app.migrations.add(AddUserTimeZone())
+    // Early because later migrations load full User rows; on existing servers it simply runs next.
+    app.migrations.add(AddUserClientBuild())
     app.migrations.add(CreateInstanceSettings())
     app.migrations.add(AddUserAdmin())
     app.migrations.add(CreateMoments())

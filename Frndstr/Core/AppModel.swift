@@ -23,6 +23,17 @@ final class AppModel {
     /// Where a tapped notification wants to go; `MainTabView` consumes it.
     var pendingRoute: NotificationRoute?
 
+    /// Why the app can't be used with this server right now (M10.1); `ContentView` then shows only
+    /// `UpdateRequiredView`, never half-loaded screens.
+    enum Blocker: Equatable {
+        /// The server turned this build away (`426`); the message is the server's.
+        case appTooOld(String)
+        /// The server's API level is below what this build needs.
+        case serverTooOld
+    }
+
+    private(set) var blocker: Blocker?
+
     private let defaults = UserDefaults.standard
     private enum Keys {
         static let serverURL = "serverURL"
@@ -53,6 +64,13 @@ final class AppModel {
         if let data = defaults.data(forKey: Keys.currentUser) {
             currentUser = try? API.makeDecoder().decode(UserDTO.self, from: data)
         }
+        // Any request answered with 426 switches the whole app to the update screen.
+        Task { [weak self] in
+            for await note in NotificationCenter.default.notifications(named: .frndstrUpdateRequired) {
+                let reason = note.userInfo?["reason"] as? String ?? ""
+                self?.blocker = .appTooOld(reason)
+            }
+        }
     }
 
     #if DEBUG
@@ -72,12 +90,35 @@ final class AppModel {
             throw APIError.server(status: 0, reason: String(localized: "Please enter an address like 192.168.1.20:8080."))
         }
         let health = try await APIClient(baseURL: url, access: access).health()
+        guard health.apiVersion >= API.version else {
+            throw APIError.server(status: 0, reason: String(localized: "\(health.instanceName) runs an older Frndstr server than this app needs. Ask whoever runs it to update the server."))
+        }
         serverURL = url
         cloudflareAccess = access
         CloudflareAccess.save(access)
         instanceName = health.instanceName
         defaults.set(url, forKey: Keys.serverURL)
         defaults.set(health.instanceName, forKey: Keys.instanceName)
+    }
+
+    /// Checks the server's API level (on launch and from the update screen). Offline counts as fine:
+    /// the app works from its caches until the server can be asked again.
+    func checkServer() async {
+        guard let url = serverURL,
+              let health = try? await APIClient(baseURL: url, access: cloudflareAccess).health() else { return }
+        if health.apiVersion < API.version {
+            blocker = .serverTooOld
+        } else if blocker == .serverTooOld {
+            blocker = nil
+        }
+    }
+
+    /// "Try again" on the update screen: lifts the block if the server now accepts this build and is new enough.
+    func recheckBlocker() async {
+        blocker = nil
+        await checkServer()
+        guard blocker == nil, phase == .signedIn else { return }
+        await refreshCurrentUser()   // a 426 here puts the update screen right back
     }
 
     func disconnectServer() {

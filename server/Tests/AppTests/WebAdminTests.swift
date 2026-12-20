@@ -116,6 +116,11 @@ struct WebAdminActionTests {
             #expect(try await InstanceSetting.reactionPalette(on: app.db) == ["🎉", "🥰"])
             try await browser.post("/admin/settings/moment-window", ["startHour": "18", "endHour": "19"])
             #expect(try await MomentTime.window(on: app.db) == MomentWindow(startHour: 18, endHour: 19))
+            try await browser.post("/admin/settings/minimum-build", ["build": "7"])
+            #expect(try await InstanceSetting.minimumClientBuild(on: app.db) == 7)
+            #expect(try await browser.get("/admin").body.contains("value=\"7\""))
+            try await browser.post("/admin/settings/minimum-build", ["build": "0"])
+            #expect(try await InstanceSetting.minimumClientBuild(on: app.db) == 0)
 
             // A user with a post, then reset, kick and delete them.
             let ben = try await signUp(app, username: "ben")

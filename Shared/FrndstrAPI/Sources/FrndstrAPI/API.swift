@@ -2,7 +2,10 @@ import Foundation
 
 /// Endpoint paths and wire-format settings shared by app and server.
 public enum API {
-    public static let version = 1
+    /// The server's API level, in `/api/health`. Bumped when the server gains something an app build
+    /// relies on; the app refuses servers below its own level ("Your server needs an update").
+    /// 2: public moments (M10b).
+    public static let version = 2
 
     public enum Path {
         public static let health = "/api/health"
@@ -109,6 +112,10 @@ public enum API {
     /// The app's IANA time zone (e.g. `Asia/Tokyo`), sent on every request. The daily moment
     /// fires at the same wall-clock time in everyone's own zone, so the server needs to know it.
     public static let timeZoneHeader = "Frndstr-Time-Zone"
+
+    /// The app's build number (`CFBundleVersion`), sent on every request. Servers with a minimum build
+    /// set answer older builds, and builds that don't send it, with `426 Upgrade Required` (M10.1).
+    public static let clientBuildHeader = "Frndstr-Build"
 
     public static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()

@@ -38,7 +38,7 @@
       <h2>People</h2>
       <div class="scroll"><table class="wide">
         <thead><tr><th>Name</th><th>Joined</th><th class="num">Posts</th><th class="num">Photos</th><th class="num">Videos</th>
-          <th class="num">Live moments</th><th class="num">Storage</th><th class="num">Sessions</th></tr></thead>
+          <th class="num">Live moments</th><th class="num">Storage</th><th class="num">Sessions</th><th class="num">App build</th></tr></thead>
         <tbody>
         #for(user in stats.users):
           <tr>
@@ -47,9 +47,10 @@
             <td>#(user.joined)</td>
             <td class="num">#(user.posts)</td><td class="num">#(user.images)</td><td class="num">#(user.videos)</td>
             <td class="num">#(user.liveMoments)</td><td class="num">#(user.size)</td><td class="num">#(user.sessions)</td>
+            <td class="num">#(user.build)</td>
           </tr>
           <tr class="manage-row">
-            <td colspan="8">
+            <td colspan="9">
               <details class="manage">
                 <summary>Manage #(user.displayName)</summary>
                 <div class="actions">
@@ -135,6 +136,14 @@
         <button class="primary" type="submit">Save</button>
       </form>
       <p class="muted">Every day one random time in this window goes to everyone, read on each person's own clock: 14:37 is 14:37 in Berlin and 14:37 in Tokyo. Each moment counts for the day it was taken, where it was taken; anyone whose time zone isn't known yet counts as #(timeZone). Changes apply from tomorrow.</p>
+
+      <h3>Minimum app build</h3>
+      <form method="post" action="/admin/settings/minimum-build" class="actions">
+        <input type="hidden" name="csrf" value="#(csrf)">
+        <input type="number" name="build" min="0" value="#(minimumBuild)" style="max-width: 120px" aria-label="Minimum app build">
+        <button class="primary" type="submit">Save</button>
+      </form>
+      <p class="muted">Older builds get a full-screen "Please update Frndstr" instead of half-working. 0 = off. Raise it only once everyone in People shows the new build, and before deploying a server change that removes or renames something.</p>
     </section>
   </main>
   #endexport

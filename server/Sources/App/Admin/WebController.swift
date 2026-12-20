@@ -27,6 +27,7 @@ struct WebController: RouteCollection {
         admin.post("users", ":userID", "delete", use: deleteUser)
         admin.post("settings", "reactions", use: saveReactions)
         admin.post("settings", "moment-window", use: saveMomentWindow)
+        admin.post("settings", "minimum-build", use: saveMinimumBuild)
         admin.post("maintenance", "cleanup", use: cleanUp)
     }
 
@@ -148,6 +149,8 @@ struct WebController: RouteCollection {
         var endHours: [Int]
         var timeZone: String
         var serverAddress: String
+        /// 0 = off.
+        var minimumBuild: Int
     }
 
     @Sendable
@@ -174,7 +177,8 @@ struct WebController: RouteCollection {
             windowStart: window.startHour, windowEnd: window.endHour,
             startHours: Array(0...23), endHours: Array(1...24),
             timeZone: req.application.appConfig.timeZone.identifier,
-            serverAddress: "http://\(host)"
+            serverAddress: "http://\(host)",
+            minimumBuild: try await InstanceSetting.minimumClientBuild(on: req.db)
         )
         return try await req.view.render("dashboard", context)
     }
@@ -298,6 +302,18 @@ struct WebController: RouteCollection {
         }
         try await MomentTime.setWindow(window, app: req.application)
         WebSession.flash("Moment time window set to \(window.startHour):00–\(window.endHour):00 (from tomorrow).", req: req)
+        return req.redirect(to: "/admin#settings")
+    }
+
+    struct MinimumBuildForm: Content { var build: Int? }
+
+    @Sendable
+    func saveMinimumBuild(req: Request) async throws -> Response {
+        try WebSession.verifyCSRF(req)
+        let build = max(0, try req.content.decode(MinimumBuildForm.self).build ?? 0)
+        try await InstanceSetting.setMinimumClientBuild(build, on: req.db)
+        WebSession.flash(build == 0 ? "Every app build is allowed again."
+                                    : "Apps older than build \(build) now ask people to update.", req: req)
         return req.redirect(to: "/admin#settings")
     }
 

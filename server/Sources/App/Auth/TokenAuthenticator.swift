@@ -23,6 +23,11 @@ struct TokenAuthenticator: AsyncRequestAuthenticator {
         // Every request keeps the person's zone current, so friends' streaks use the right "today"
         // even if they haven't opened Moments since they travelled.
         _ = try await request.rememberCallerTimeZone()
+        // Lets admins see when everyone runs a new build before they raise the minimum.
+        if let build = request.clientBuild, token.user.clientBuild != build {
+            token.user.clientBuild = build
+            try await token.user.save(on: request.db)
+        }
     }
 }
 

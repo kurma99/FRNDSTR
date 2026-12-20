@@ -1,3 +1,4 @@
+import FrndstrAPI
 import UIKit
 
 /// Loads authenticated images with an in-memory cache on top of a large on-disk URL cache.
@@ -26,6 +27,7 @@ final class ImagePipeline {
 
         var request = URLRequest(url: url)
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        request.setValue(APIClient.build, forHTTPHeaderField: API.clientBuildHeader)
         for (field, value) in access?.headers ?? [:] {
             request.setValue(value, forHTTPHeaderField: field)
         }

@@ -33,10 +33,21 @@ enum UITestLaunch {
     static let password = "demodemo"
 
     /// Signs in as demo on the demo server, unless that's already the session (keeps launches fast).
+    /// The saved session is checked first: after `demo.sh --reset` (or a Mac restart, which clears `/tmp`)
+    /// the server's data is new and the old token answers 401.
     static func signInIfRequested(_ app: AppModel) async {
         guard wantsDemoLogin else { return }
         let expected = ServerAddress.parse(serverAddress)
-        if app.phase == .signedIn, app.serverURL == expected, app.currentUser?.username == username { return }
+        if app.phase == .signedIn, app.serverURL == expected, app.currentUser?.username == username {
+            do {
+                _ = try await app.client?.me()
+                return
+            } catch APIError.unauthorized {
+                // Stale token: sign in again below.
+            } catch {
+                return   // anything else (offline, 426) is for the app to show
+            }
+        }
         if app.phase != .connect { app.disconnectServer() }
         do {
             try await app.connect(to: serverAddress)

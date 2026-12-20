@@ -23,6 +23,8 @@ struct StorageStats: Content {
         var bytes: Int64
         var size: String
         var sessions: Int
+        /// The app build they last used, "–" before they ran one that reports it.
+        var build: String
     }
 
     var buckets: [Bucket]
@@ -97,7 +99,8 @@ struct StorageStats: Content {
                            videos: items.filter { $0.kind == .video }.count,
                            liveMoments: momentsByUser[id]?.count ?? 0,
                            bytes: bytes, size: formatBytes(bytes),
-                           sessions: sessionsByUser[id]?.count ?? 0)
+                           sessions: sessionsByUser[id]?.count ?? 0,
+                           build: user.clientBuild.map(String.init) ?? "–")
         }
 
         return StorageStats(buckets: buckets, totalSize: formatBytes(total), users: rows,

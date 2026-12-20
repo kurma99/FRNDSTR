@@ -17,6 +17,9 @@ final class User: Model, Authenticatable, @unchecked Sendable {
     /// Where this person last opened the app, as an IANA identifier (`Frndstr-Time-Zone`).
     /// `nil` until they run a build that sends it.
     @OptionalField(key: "time_zone") var timeZoneName: String?
+    /// The app build this person last used (`Frndstr-Build`), so admins can see when everyone has
+    /// updated before raising the minimum build. `nil` for builds that don't send it.
+    @OptionalField(key: "client_build") var clientBuild: Int?
 
     var isAdmin: Bool {
         get { isAdminValue ?? false }
@@ -70,5 +73,16 @@ struct AddUserTimeZone: AsyncMigration {
 
     func revert(on database: any Database) async throws {
         try await database.schema(User.schema).deleteField("time_zone").update()
+    }
+}
+
+/// The app build each person last used (M10.1).
+struct AddUserClientBuild: AsyncMigration {
+    func prepare(on database: any Database) async throws {
+        try await database.schema(User.schema).field("client_build", .int).update()
+    }
+
+    func revert(on database: any Database) async throws {
+        try await database.schema(User.schema).deleteField("client_build").update()
     }
 }

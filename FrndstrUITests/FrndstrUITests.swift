@@ -223,6 +223,74 @@ final class FrndstrUITests: XCTestCase {
 
     // MARK: Helpers
 
+    // MARK: Version gate (M10.1)
+
+    /// With a minimum build above this one, the app swaps everything for the update screen; once the
+    /// minimum is lowered, "Try again" brings the tabs back. Sets the minimum through the demo server's
+    /// admin dashboard (demo is its admin) and always puts it back to 0.
+    @MainActor
+    func testUpdateScreenWhenServerNeedsNewerBuild() async throws {
+        let app = launch(.moments)
+        addTeardownBlock { try? await Self.setMinimumBuild(0) }
+        try await Self.setMinimumBuild(99_999)
+
+        // The Friends tab loads for the first time, so its requests meet the new minimum.
+        app.tabBars.buttons["Friends"].tap()
+        XCTAssertTrue(app.staticTexts["Please update Frndstr"].waitForExistence(timeout: 20))
+        // A SwiftUI `Link`: a link, not a button, to XCUITest.
+        XCTAssertTrue(app.descendants(matching: .any)["openTestFlightButton"].exists)
+        // The tabs cross-fade out, so give them a moment to go.
+        let tabsGone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"),
+                                                 object: app.tabBars.buttons["Settings"])
+        await fulfillment(of: [tabsGone], timeout: 5)
+
+        try await Self.setMinimumBuild(0)
+        app.buttons["tryAgainButton"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 20))
+    }
+
+    /// Logs in to the demo server's web dashboard like a browser and saves the minimum app build.
+    /// Carries the session cookie by hand, so nothing depends on URLSession's cookie store.
+    private static func setMinimumBuild(_ build: Int) async throws {
+        let base = URL(string: "http://localhost:8090")!
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false
+        let session = URLSession(configuration: configuration)
+        var cookie: String?
+
+        func send(_ path: String, form fields: [String: String]? = nil) async throws -> String {
+            var request = URLRequest(url: base.appending(path: path))
+            if let cookie { request.setValue(cookie, forHTTPHeaderField: "Cookie") }
+            if let fields {
+                request.httpMethod = "POST"
+                request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+                var form = URLComponents()
+                form.queryItems = fields.map { URLQueryItem(name: $0.key, value: $0.value) }
+                // URLComponents leaves "+" alone, but a form body reads it as a space, and the CSRF
+                // token is base64 (it often has a "+").
+                let body = (form.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B")
+                request.httpBody = Data(body.utf8)
+            }
+            let (data, response) = try await session.data(for: request)
+            if let setCookie = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Set-Cookie"),
+               let pair = setCookie.split(separator: ";").first {
+                cookie = String(pair)
+            }
+            return String(decoding: data, as: UTF8.self)
+        }
+        func csrf(_ page: String) throws -> String {
+            guard let match = page.firstMatch(of: /name="csrf" value="([^"]+)"/) else {
+                throw XCTSkip("Demo server's dashboard didn't load. Is server/scripts/demo.sh running?")
+            }
+            return String(match.1)
+        }
+
+        let loginToken = try csrf(try await send("login"))
+        _ = try await send("login", form: ["username": "demo", "password": "demodemo", "csrf": loginToken])
+        let dashboard = try await send("admin")
+        _ = try await send("admin/settings/minimum-build", form: ["build": String(build), "csrf": try csrf(dashboard)])
+    }
+
     private enum Tab: String { case moments, friends, journal, settings }
 
     @MainActor

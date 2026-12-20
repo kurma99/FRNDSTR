@@ -9,10 +9,12 @@ enum APIError: LocalizedError {
     case cloudflareAccessDenied
     case transport(URLError)
     case invalidResponse
+    /// The server no longer serves this build (`426`, M10.1); the app shows "Please update".
+    case updateRequired(reason: String)
 
     var errorDescription: String? {
         switch self {
-        case let .server(_, reason), let .unauthorized(reason):
+        case let .server(_, reason), let .unauthorized(reason), let .updateRequired(reason):
             reason
         case .notFrndstr:
             String(localized: "That address answered, but it doesn't look like a Frndstr server.")
@@ -364,6 +366,7 @@ struct APIClient {
         // Lets the server put the daily moment at the same hour wherever we are, and keeps it
         // up to date when we travel.
         request.setValue(TimeZone.current.identifier, forHTTPHeaderField: API.timeZoneHeader)
+        request.setValue(Self.build, forHTTPHeaderField: API.clientBuildHeader)
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -399,6 +402,11 @@ struct APIClient {
             let reason = (try? API.makeDecoder().decode(APIErrorResponse.self, from: data))?.reason
                 ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode)
             if http.statusCode == 401 { throw APIError.unauthorized(reason: reason) }
+            if http.statusCode == 426 {
+                // Wherever it happens, the whole app switches to the update screen (see `AppModel`).
+                NotificationCenter.default.post(name: .frndstrUpdateRequired, object: nil, userInfo: ["reason": reason])
+                throw APIError.updateRequired(reason: reason)
+            }
             throw APIError.server(status: http.statusCode, reason: reason)
         }
 
@@ -411,4 +419,15 @@ struct APIClient {
             throw APIError.invalidResponse
         }
     }
+}
+
+extension APIClient {
+    /// This build's number (`CFBundleVersion`), sent as `Frndstr-Build` so the server can turn away
+    /// builds older than its minimum (M10.1).
+    static let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0"
+}
+
+extension Notification.Name {
+    /// Posted when the server answers `426 Upgrade Required`; `userInfo["reason"]` is its message.
+    static let frndstrUpdateRequired = Notification.Name("frndstrUpdateRequired")
 }

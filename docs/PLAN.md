@@ -259,13 +259,14 @@ Nobody used the Instagram half (feed, posts, profiles). The app becomes moments-
 - [x] Friends: friends icon bar on top (you first, then friends, then **+** to add friends). Tapping an icon filters the feed to that person, tapping again shows everyone. Below: the public-moments feed (empty state until M10b)
 - [x] Journal = Memories as its own tab; Settings = its own tab, with Edit profile at the top
 
-**M10.1 — Version gate (ships in the same build as M10b)**
+**M10.1 — Version gate (ships in the same build as M10b)** ✅ (2026-12-20)
 Old builds must never meet a server that changed under them and half-break; they get a clear "please update" instead.
-- [ ] App sends its build number with every request (`X-Frndstr-Build`, from `CFBundleVersion`; header name in `FrndstrAPI`)
-- [ ] Server: minimum client build, set in the admin dashboard (default: off/0). Requests from older builds (or without the header, once a minimum is set) get `426 Upgrade Required` with a short message; `/api/health` stays open
-- [ ] App: on 426, a full-screen "Please update Frndstr in TestFlight" screen (no half-loaded tabs). On launch, `/api/health`'s `apiVersion` is checked too: if the server is older than the app needs, show "Your server needs an update"
-- [ ] Compatibility rules, written into this plan's Decisions: only additive changes; new fields optional; never rename a field; removed endpoints stay for one release (until everyone is past the minimum build)
-- [ ] `CodingTests`: fixtures of today's JSON, so a breaking DTO change fails a test
+- [x] App sends its build number with every request (`Frndstr-Build`, from `CFBundleVersion`, `API.clientBuildHeader`), images included
+- [x] Server: minimum client build in the admin dashboard (Settings › Minimum app build, default 0 = off). Older builds, and builds without the header once a minimum is set, get `426 Upgrade Required` with a short message; `/api/health` stays open. The People table shows each person's last app build, so you can see when everyone has updated
+- [x] App: on 426, `UpdateRequiredView` replaces everything ("Please update Frndstr" + Open TestFlight + Try again). On launch `/api/health`'s `apiVersion` is checked: below the app's `API.version` → "Your server needs an update"; connecting to such a server is refused with that message. `API.version` is now **2** (public moments)
+- [x] Compatibility rules in §7 Decisions
+- [x] `WireFormatFixtureTests` (FrndstrAPI): build-7 JSON with only the required fields, for responses and requests
+- [x] UI test `testUpdateScreenWhenServerNeedsNewerBuild`: raises the demo server's minimum through the dashboard, checks the update screen, lowers it, "Try again" brings the tabs back
 - **Done when:** with the minimum build set above the installed one, the app shows the update screen; lowering it lets the app work normally again.
 - **Rollout:** M10b + M10.1 go out together as one last unprotected update (decided 2026-12-19: few users, they update quickly; builds ≤ 6 may show errors on Highlights until updated). Right after, set the minimum build to that build. From then on: ship the app first, wait until everyone has updated, raise the minimum build, and only then deploy server changes that remove or change endpoints (e.g. posts in M10c).
 
@@ -333,6 +334,12 @@ Only matters at the extra-large accessibility text sizes (AX3+); normal sizes ar
 - Secrets never go in git; only `.env.example` is committed.
 
 ## 7. Decisions
+
+**Compatibility rules (M10.1, 2026-12-20)** — so app builds and servers of different ages keep working together:
+- Only additive changes to the API. New response fields are optional (`?`); new request fields are optional with a server-side default. Never rename or retype a field, never add an enum case an older app could receive without a fallback.
+- Removing or changing an endpoint: ship the app that no longer needs it → wait until People shows everyone on that build → raise the minimum app build → only then deploy the server change.
+- Bump `API.version` when the server gains something a new app build needs; deploy that server before the app build reaches people (the app refuses older servers).
+- `WireFormatFixtureTests` hold the JSON released builds decode; if one fails, the change breaks phones out there. Fix the change, not the fixture.
 
 **Decided (2026-09-26)**
 - Notifications: local now, APNs in M9.

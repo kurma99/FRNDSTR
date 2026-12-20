@@ -4,6 +4,30 @@ Newest entries on top. For each session: what was done, decisions made (and why)
 
 ---
 
+## 2026-12-20 — M10.1: version gate (plus M10.2 follow-ups)
+
+**Done**
+- **Version gate.** The app sends `Frndstr-Build` (its `CFBundleVersion`) with every request, `ImagePipeline` included. The server's `ClientBuildGate` answers builds below the admin's minimum (Settings › Minimum app build, 0 = off) with `426 Upgrade Required`; `/api/health` stays open. A 426 anywhere switches the whole app to `UpdateRequiredView` (Open TestFlight / Try again). The app also checks `/api/health`'s `apiVersion` on launch and when connecting: a server below `API.version` (now 2) gets "Your server needs an update". The dashboard's People table shows each person's last build (`users.client_build`).
+- `WireFormatFixtureTests`: today's wire JSON, required fields only. Compatibility rules in PLAN §7.
+- M10.2 follow-ups: "+" pinned on the left of the friends bar, a thick ring + check mark for the selected friend; deleting a memory now also deletes its public copy on the server (queued while offline, also with backup off); streaks remember the caller's time zone on every request (M10.5).
+- The UI test target had to be recreated by hand in Xcode: the tool-made one never reached `project.pbxproj`.
+
+**Problems**
+- `AddUserClientBuild` first sat at the end of the migration list and broke fresh databases: `AddUserAdmin` loads full `User` rows before the column exists. Now it runs right after `AddUserTimeZone`; existing servers simply run it next (checked on the demo data).
+- The gate's UI test failed three times for test reasons, not app reasons: a container `accessibilityIdentifier` overrode the buttons' own (fixed with `.accessibilityElement(children: .contain)`); a SwiftUI `Link` is a link, not a button, to XCUITest; and the base64 CSRF token's "+" was sent unescaped in the form body, so the dashboard login failed whenever the token had one.
+- A Mac restart clears `/tmp`, so the demo server reseeds and the simulator's saved token answers 401. `UITestLaunch` now checks the saved session and signs in again.
+
+**Decisions**
+- **Header without `X-`**: `Frndstr-Build`, like `Frndstr-Time-Zone`.
+- **No header = too old** once a minimum is set: builds ≤ 6 don't send it, and those are the ones to stop.
+- **Images are gated too**: an outdated app is better stopped everywhere than half-working. Post videos (AVPlayer, no header) would be blocked as well; they go away with posts in M10c.
+
+**Next**
+- TestFlight build 7 (bump `CURRENT_PROJECT_VERSION` to 7), deploy the server, then set the minimum app build to 7.
+- M10.3 reactions & comments on moments (two open questions), M10c cleanup.
+
+---
+
 ## 2026-12-20 — M10.2: faster UI verification (and the first real check of M10b)
 
 **Done**

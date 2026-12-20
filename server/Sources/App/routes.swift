@@ -5,10 +5,13 @@ func routes(_ app: Application) throws {
     // Admin dashboard (first-run setup at /setup, then /admin).
     try app.register(collection: WebController(sessions: app.sessions.middleware))
 
-    let api = app.grouped("api")
-    api.get("health") { req in
+    // Health stays open to every build: it's how apps find out the server's API level.
+    app.grouped("api").get("health") { req in
         HealthResponse(status: "ok", instanceName: req.application.appConfig.instanceName, apiVersion: API.version)
     }
+
+    // Everything else turns away builds below the admin's minimum (M10.1).
+    let api = app.grouped("api").grouped(ClientBuildGate())
 
     try api.register(collection: AuthController())
     try api.register(collection: PostController())
