@@ -46,6 +46,11 @@ final class PublicFeedModel {
         await load(cursor: nextCursor, using: app)
     }
 
+    /// A reaction or comment changed on one of them (M10.3).
+    func updateSocial(_ social: MomentSocial, for id: UUID) {
+        if let index = items.firstIndex(where: { $0.id == id }) { items[index].social = social }
+    }
+
     /// After making one of your own private.
     func remove(_ id: UUID) {
         items.removeAll { $0.id == id }

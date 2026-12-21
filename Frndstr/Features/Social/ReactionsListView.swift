@@ -1,9 +1,9 @@
 import FrndstrAPI
 import SwiftUI
 
-/// Who reacted to a post, and with what.
+/// Who reacted to a post or moment, and with what.
 struct ReactionsListView: View {
-    let post: PostDTO
+    let target: SocialTarget
 
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -37,7 +37,7 @@ struct ReactionsListView: View {
             }
             .task {
                 if let client = app.client {
-                    reactions = (try? await client.reactions(for: post.id)) ?? []
+                    reactions = (try? await client.reactions(for: target)) ?? []
                 }
                 hasLoaded = true
             }

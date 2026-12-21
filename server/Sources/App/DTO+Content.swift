@@ -29,4 +29,5 @@ extension MomentWindow: @retroactive Content {}
 extension StreakDTO: @retroactive Content {}
 extension PublicMomentDTO: @retroactive Content {}
 extension PublicFeedPage: @retroactive Content {}
+extension MomentSocial: @retroactive Content {}
 extension MemoryDTO: @retroactive Content {}

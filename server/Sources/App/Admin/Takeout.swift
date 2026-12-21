@@ -23,6 +23,8 @@ enum Takeout {
         var caption: String?
         var takenAt: Date
         var location: PostLocation?
+        var comments: [ExportedComment]
+        var reactions: [ExportedReaction]
     }
     struct Profile: Codable {
         var username: String
@@ -142,8 +144,14 @@ enum Takeout {
                 try? await embedMetadata(exiftool: exiftool, file: target.path, caption: moment.caption,
                                          location: moment.location, date: moment.takenAt, timeZone: config.timeZone)
             }
+            let comments = try await MomentComment.query(on: app.db).filter(\.$momentID == id)
+                .with(\.$author).sort(\.$createdAt, .ascending).all()
+                .map { ExportedComment(author: $0.author.displayName, text: $0.text, createdAt: $0.createdAt ?? .now) }
+            let reactions = try await MomentReaction.query(on: app.db).filter(\.$momentID == id).with(\.$user).all()
+                .map { ExportedReaction(user: $0.user.displayName, emoji: $0.emoji) }
             exported.append(ExportedPublicMoment(file: "public-moments/\(fileName)", caption: moment.caption,
-                                                 takenAt: moment.takenAt, location: moment.location))
+                                                 takenAt: moment.takenAt, location: moment.location,
+                                                 comments: comments, reactions: reactions))
         }
         return exported
     }

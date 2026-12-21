@@ -14,30 +14,34 @@ final class Event: Model, @unchecked Sendable {
     @Field(key: "type") var typeRaw: String
     @OptionalField(key: "ref_id") var refID: UUID?
     @OptionalField(key: "text") var text: String?
+    /// A comment or reaction on a moment rather than a post (M10.3).
+    @OptionalField(key: "about_moment") var aboutMoment: Bool?
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
 
     init() {}
 
-    init(userID: UUID, actorID: UUID?, type: EventType, refID: UUID?, text: String?) {
+    init(userID: UUID, actorID: UUID?, type: EventType, refID: UUID?, text: String?, aboutMoment: Bool? = nil) {
         self.$user.id = userID
         self.$actor.id = actorID
         self.typeRaw = type.rawValue
         self.refID = refID
         self.text = text
+        self.aboutMoment = aboutMoment
     }
 
     func toDTO() throws -> EventDTO? {
-        guard let type = EventType(rawValue: typeRaw) else { return nil }
+        guard let type = EventType(rawValue: typeRaw), type != .unknown else { return nil }
         return EventDTO(id: try requireID(), type: type, actor: try actor?.toDTO(), refID: refID,
-                        text: text, createdAt: createdAt ?? .now)
+                        text: text, createdAt: createdAt ?? .now, aboutMoment: aboutMoment)
     }
 
     /// Records one event per recipient (never for the actor themself).
     static func record(_ type: EventType, for recipients: [UUID], actor: UUID?, ref: UUID?, text: String?,
-                       on db: any Database) async throws {
+                       aboutMoment: Bool? = nil, on db: any Database) async throws {
         let preview = text.map { $0.count > 100 ? String($0.prefix(99)) + "…" : $0 }
         for recipient in Set(recipients) where recipient != actor {
-            try await Event(userID: recipient, actorID: actor, type: type, refID: ref, text: preview).create(on: db)
+            try await Event(userID: recipient, actorID: actor, type: type, refID: ref, text: preview,
+                            aboutMoment: aboutMoment).create(on: db)
         }
     }
 

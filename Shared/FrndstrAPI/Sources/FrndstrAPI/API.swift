@@ -37,6 +37,14 @@ public enum API {
         public static func user(_ id: UUID) -> String { "\(users)/\(id.uuidString)" }
         public static func friend(_ userID: UUID) -> String { "\(friends)/\(userID.uuidString)" }
         public static func moment(_ id: UUID) -> String { "\(moments)/\(id.uuidString)" }
+        // Reactions and comments on a moment (M10.3). The same ID covers the live moment and, once it's
+        // public, the public moment, so they come along when a moment goes public.
+        public static func momentReaction(_ id: UUID) -> String { "\(moment(id))/reaction" }
+        public static func momentReactions(_ id: UUID) -> String { "\(moment(id))/reactions" }
+        public static func momentComments(_ id: UUID) -> String { "\(moment(id))/comments" }
+        public static func momentComment(_ momentID: UUID, _ commentID: UUID) -> String {
+            "\(momentComments(momentID))/\(commentID.uuidString)"
+        }
         /// A public moment; its ID is the moment's ID in the owner's archive.
         public static func publicMoment(_ id: UUID) -> String { "\(publicMoments)/\(id.uuidString)" }
         /// `variant`: one of `API.PublicMoments.variants`.

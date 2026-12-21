@@ -143,6 +143,32 @@ struct APIClient {
         let _: Empty = try await send("DELETE", API.Path.comment(id))
     }
 
+    // MARK: Moment reactions & comments (M10.3)
+
+    func react(toMoment id: UUID, with emoji: String) async throws -> MomentSocial {
+        try await send("PUT", API.Path.momentReaction(id), body: ReactionRequest(emoji: emoji))
+    }
+
+    func removeReaction(fromMoment id: UUID) async throws -> MomentSocial {
+        try await send("DELETE", API.Path.momentReaction(id))
+    }
+
+    func reactions(forMoment id: UUID) async throws -> [ReactionDTO] {
+        try await send("GET", API.Path.momentReactions(id))
+    }
+
+    func comments(forMoment id: UUID) async throws -> [CommentDTO] {
+        try await send("GET", API.Path.momentComments(id))
+    }
+
+    func addComment(_ text: String, toMoment id: UUID) async throws -> CommentDTO {
+        try await send("POST", API.Path.momentComments(id), body: CreateCommentRequest(text: text))
+    }
+
+    func deleteComment(_ commentID: UUID, fromMoment id: UUID) async throws {
+        let _: Empty = try await send("DELETE", API.Path.momentComment(id, commentID))
+    }
+
     // MARK: People
 
     func users() async throws -> [UserDTO] {

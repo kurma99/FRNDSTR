@@ -138,7 +138,15 @@ struct MomentController: RouteCollection {
             try Self.present(moment, viewerID: viewerID, postedToday: true,
                              recipients: try moment.recipients.map(Self.recipientDTO), req: req)
         }
-        return MomentsFeed(hasPostedToday: postedToday, received: received, sent: sent)
+        // Reactions and comments, except on locked moments (nothing to react to yet).
+        let social = try await MomentSocialStore.summaries(
+            for: (received + sent).filter { !$0.isLocked }.map(\.id), viewerID: viewerID, on: req.db)
+        func withSocial(_ dto: MomentDTO) -> MomentDTO {
+            var dto = dto
+            dto.social = social[dto.id]
+            return dto
+        }
+        return MomentsFeed(hasPostedToday: postedToday, received: received.map(withSocial), sent: sent.map(withSocial))
     }
 
     /// Serves `back` or `front` to the sender and unlocked recipients only.
@@ -260,7 +268,9 @@ struct MomentController: RouteCollection {
             .with(\.$recipients, { $0.with(\.$user) })
             .first()
         else { throw Abort(.notFound) }
-        return try present(moment, viewerID: viewerID, postedToday: true,
-                           recipients: try moment.recipients.map(recipientDTO), req: req)
+        var dto = try present(moment, viewerID: viewerID, postedToday: true,
+                              recipients: try moment.recipients.map(recipientDTO), req: req)
+        dto.social = try await MomentSocialStore.summary(for: id, viewerID: viewerID, on: req.db)
+        return dto
     }
 }

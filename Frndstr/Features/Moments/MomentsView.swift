@@ -209,7 +209,7 @@ struct MomentsView: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(model.sent) { moment in
-                        SentMomentCard(moment: moment)
+                        SentMomentCard(moment: moment) { model.updateSocial($0, for: moment.id) }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -230,7 +230,7 @@ struct MomentsView: View {
                     .padding(.horizontal, 16)
             }
             ForEach(model.received) { moment in
-                ReceivedMomentCard(moment: moment)
+                ReceivedMomentCard(moment: moment) { model.updateSocial($0, for: moment.id) }
                     .padding(.horizontal, 16)
                     .onScrollVisibilityChange(threshold: 0.5) { visible in
                         guard !moment.isLocked else { return }
@@ -323,6 +323,7 @@ struct StoryBubble: View {
 
 private struct ReceivedMomentCard: View {
     let moment: MomentDTO
+    var onSocialChange: (MomentSocial) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -357,6 +358,11 @@ private struct ReceivedMomentCard: View {
 
             if let caption = moment.caption, !moment.isLocked {
                 Text(caption).font(.subheadline)
+            }
+
+            // Reactions and the conversation (M10.3); not on locked ones, and not from older servers.
+            if let social = moment.social, !moment.isLocked {
+                MomentSocialBar(target: SocialTarget(moment: moment), social: social, onChange: onSocialChange)
             }
         }
         .accessibilityElement(children: .contain)
@@ -426,6 +432,7 @@ private struct WaitingMomentCard: View {
 
 private struct SentMomentCard: View {
     let moment: MomentDTO
+    var onSocialChange: (MomentSocial) -> Void
 
     private var recipients: [MomentRecipientDTO] { moment.recipients ?? [] }
     private var viewed: Int { recipients.filter { $0.viewedAt != nil }.count }
@@ -466,6 +473,10 @@ private struct SentMomentCard: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
+            }
+            if let social = moment.social {
+                MomentSocialBar(target: SocialTarget(moment: moment), social: social, compact: true,
+                                onChange: onSocialChange)
             }
             TimeLeftBadge(expiresAt: moment.expiresAt)
         }

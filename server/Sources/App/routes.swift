@@ -21,6 +21,7 @@ func routes(_ app: Application) throws {
     try api.register(collection: FriendController())
     try api.register(collection: ConfigController())
     try api.register(collection: MomentController())
+    try api.register(collection: MomentSocialController())
     try api.register(collection: InboxController())
     try api.register(collection: PublicMomentController())
     try api.register(collection: MemoryController())

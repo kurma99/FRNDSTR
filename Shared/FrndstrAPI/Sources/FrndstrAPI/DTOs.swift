@@ -276,6 +276,7 @@ public struct ReactionDTO: Codable, Sendable, Equatable, Identifiable, Hashable 
 
 public struct CommentDTO: Codable, Sendable, Equatable, Identifiable, Hashable {
     public var id: UUID
+    /// The post, or for a moment's comment (M10.3) the moment, it belongs to.
     public var postID: UUID
     public var author: UserDTO
     public var text: String
@@ -457,10 +458,13 @@ public struct MomentDTO: Codable, Sendable, Equatable, Hashable, Identifiable {
     public var becomesPost: Bool?
     /// Where it was taken, if the sender added it. Not sent while the moment is locked.
     public var location: PostLocation?
+    /// Reactions and comment count (M10.3); `nil` from older servers and while the moment is locked.
+    public var social: MomentSocial?
 
     public init(id: UUID, sender: UserDTO, caption: String?, createdAt: Date, expiresAt: Date, isLocked: Bool,
                 backPath: String?, frontPath: String?, recipients: [MomentRecipientDTO]?,
-                layout: MomentLayout? = nil, becomesPost: Bool? = nil, location: PostLocation? = nil) {
+                layout: MomentLayout? = nil, becomesPost: Bool? = nil, location: PostLocation? = nil,
+                social: MomentSocial? = nil) {
         self.id = id
         self.sender = sender
         self.caption = caption
@@ -473,6 +477,37 @@ public struct MomentDTO: Codable, Sendable, Equatable, Hashable, Identifiable {
         self.layout = layout
         self.becomesPost = becomesPost
         self.location = location
+        self.social = social
+    }
+}
+
+/// Reactions and comments on a moment, live or public (M10.3). Everyone who can see the moment sees
+/// all of them; when a moment goes public, they come along.
+public struct MomentSocial: Codable, Sendable, Equatable, Hashable {
+    /// Most used first.
+    public var reactions: [ReactionCount]
+    public var myReaction: String?
+    public var commentCount: Int
+
+    public init(reactions: [ReactionCount] = [], myReaction: String? = nil, commentCount: Int = 0) {
+        self.reactions = reactions
+        self.myReaction = myReaction
+        self.commentCount = commentCount
+    }
+
+    public var totalReactions: Int { reactions.reduce(0) { $0 + $1.count } }
+
+    /// The viewer's reaction changed to `emoji` (`nil` = removed), predicted locally before the server answers.
+    public func applying(_ emoji: String?) -> MomentSocial {
+        var counts = Dictionary(uniqueKeysWithValues: reactions.map { ($0.emoji, $0.count) })
+        if let old = myReaction { counts[old, default: 1] -= 1 }
+        if let emoji { counts[emoji, default: 0] += 1 }
+        var updated = self
+        updated.myReaction = emoji
+        updated.reactions = counts.filter { $0.value > 0 }
+            .map { ReactionCount(emoji: $0.key, count: $0.value) }
+            .sorted { ($0.count, $0.emoji) > ($1.count, $1.emoji) }
+        return updated
     }
 }
 
@@ -506,9 +541,11 @@ public struct PublicMomentDTO: Codable, Sendable, Equatable, Hashable, Identifia
     /// The composite, as the owner's friends saw it.
     public var imagePath: String
     public var thumbnailPath: String
+    /// Reactions and comment count (M10.3), including the ones from while it was live.
+    public var social: MomentSocial?
 
     public init(id: UUID, owner: UserDTO, caption: String?, takenAt: Date, location: PostLocation?,
-                imagePath: String, thumbnailPath: String) {
+                imagePath: String, thumbnailPath: String, social: MomentSocial? = nil) {
         self.id = id
         self.owner = owner
         self.caption = caption
@@ -516,6 +553,7 @@ public struct PublicMomentDTO: Codable, Sendable, Equatable, Hashable, Identifia
         self.location = location
         self.imagePath = imagePath
         self.thumbnailPath = thumbnailPath
+        self.social = social
     }
 
     /// Friends only see it once the moment's own 24 hours are over (the owner always sees it).
@@ -594,6 +632,13 @@ public enum EventType: String, Codable, Sendable, CaseIterable {
     case reaction
     case friendRequest
     case friendAccepted
+    /// A type this build doesn't know yet (from a newer server). The app skips it instead of failing
+    /// to read the whole inbox; servers never send it.
+    case unknown
+
+    public init(from decoder: any Decoder) throws {
+        self = EventType(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown
+    }
 }
 
 /// Something the app turns into a local notification.
@@ -606,14 +651,19 @@ public struct EventDTO: Codable, Sendable, Equatable, Identifiable {
     /// Short preview, e.g. the comment text or reaction emoji.
     public var text: String?
     public var createdAt: Date
+    /// `true` when a `.comment` / `.reaction` is about a moment rather than a post (M10.3). A field
+    /// instead of new event types, so builds that predate it still read the inbox (they say "post").
+    public var aboutMoment: Bool?
 
-    public init(id: UUID, type: EventType, actor: UserDTO?, refID: UUID?, text: String?, createdAt: Date) {
+    public init(id: UUID, type: EventType, actor: UserDTO?, refID: UUID?, text: String?, createdAt: Date,
+                aboutMoment: Bool? = nil) {
         self.id = id
         self.type = type
         self.actor = actor
         self.refID = refID
         self.text = text
         self.createdAt = createdAt
+        self.aboutMoment = aboutMoment
     }
 }
 

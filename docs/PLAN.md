@@ -286,16 +286,19 @@ Checking UI by having an agent tap through the simulator takes minutes per check
 - **Done when:** a layout change can be checked in under a minute, and the UI tests run green with `RunSomeTests`.
   - Verified: 15 previews render in light, dark and AX 3 (≈2 s each once built); image tests and 10 UI tests green; existing tests still pass (54 app + 3 new, 56 server, 4 FrndstrAPI). This was also the first check of M10b in the app (see JOURNAL).
 
-**M10.3 — Reactions & comments on moments (before M10c)**
+**M10.3 — Reactions & comments on moments** ✅ (2026-12-21, code + tests; not yet in a TestFlight build)
 The reactions and comments from the old feed move over to moments, so the social part isn't lost when posts go away.
-- [ ] On **live moments** (Moments tab: friends' moments and your own sent ones) and on **public moments** (Friends feed, Journal)
-- [ ] Same rules as posts had: one reaction per person (reacting again replaces it), the admin-managed reaction palette, no separate "like"; comments as a simple thread
-- [ ] Locked moments (you haven't posted today) can't be reacted to or commented on
-- [ ] Server: `moment_reactions` / `moment_comments` (one table each, pointing at a live or a public moment); endpoints like the post ones; events for the inbox so "Anna reacted to your moment" / "Ben commented" notifications work (Settings › Notifications switches reused)
-- [ ] Live moments: reactions and comments are deleted with the moment after 24h. If the moment is made public, they move with it and stay
-- [ ] App: reuse `CommentsView`, `ReactionsListView` and the reaction button from the feed (move them to a shared place, e.g. `Features/Social/`, so M10c can delete the rest of Feed); reaction + comment count on moment cards and in the story/memories players
-- [ ] Takeout: comments and reactions on your own public moments are included
-- [ ] Open questions (decide before building): who sees comments on a live moment — everyone it was sent to, or only the sender and the commenter? Can you comment on your own moment?
+- [x] On **live moments** (Moments tab: friends' moments full bar, your own sent ones a compact count) and on **public moments** (Friends feed)
+- [x] Same rules as posts had: one reaction per person (reacting again replaces it), the admin-managed reaction palette, no separate "like"; comments as a simple thread
+- [x] **Everyone who can see the moment sees all comments and can join in** (BeReal-style group conversation), the sender included (to reply). Locked moments can't be reacted to or commented on
+- [x] Server: `moment_reactions` / `moment_comments` keyed by the moment's ID (the same live, public and in the archive, so no copying); `MomentSocialController` (`/api/moments/:id/reaction|reactions|comments`); `MomentDTO.social` / `PublicMomentDTO.social` (optional). Events reuse `comment`/`reaction` with an optional `aboutMoment` flag, so build 7's inbox keeps working; the owner and everyone who commented before are told
+- [x] Live moments: reactions and comments go when the moment expires, unless it's public by then (they come along). Made private, or the memory deleted: they go with it
+- [x] App: `CommentsView`, `ReactionsListView`, `ReactionPicker` moved to `Features/Social/` with a post-or-moment `SocialTarget`; `MomentSocialBar` on the cards; notification texts "… commented on a moment" / "… reacted … to your moment"; unknown event types from newer servers are skipped (`EventType.unknown`)
+- [x] Takeout: comments and reactions on your own public moments are included
+- [x] Tests: `MomentSocialTests` (shared conversation, lock, comes along when public, ends with a private moment), FrndstrAPI inbox leniency + reaction prediction, notification texts, UI test `testReactAndCommentOnAPublicMoment`
+- [ ] Not done: the bar in the story player and the Journal memory player (cards only for now)
+- [ ] Open: "Comments & reactions" notifications are still **off by default** (from the post era). For conversations on moments they should probably be on
+- [ ] Known limit: a moment made public **after** it expired starts without its live conversation (that was already deleted at 24h)
 - **Done when:** a friend reacts and comments on your moment, you get notified, and both show up on the moment; after 24h a private moment's comments are gone and a public one's are still there.
 
 **M10.4 — Large text (low priority)**

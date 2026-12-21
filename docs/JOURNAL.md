@@ -4,6 +4,29 @@ Newest entries on top. For each session: what was done, decisions made (and why)
 
 ---
 
+## 2026-12-21 — M10.3: reactions & comments on moments
+
+**Done**
+- Server: `moment_reactions` + `moment_comments` keyed by the moment's ID, `MomentSocialController` (react / remove / list reactions, list / add / delete comments), summaries on `MomentDTO.social` and `PublicMomentDTO.social`, cleanup in the janitor, on make-private and on memory delete, takeout of comments/reactions on your public moments. 4 new server tests (63 total).
+- App: comment sheet and reactions list moved to `Features/Social/` with a `SocialTarget` (post or moment); `MomentSocialBar` (full on friends' and public cards, compact counts on your own small cards); notification texts for moments. Preview "Moment social bar"; UI test reacting + commenting on a friend's public moment against the demo server. 71 app tests pass.
+
+**Decisions**
+- **Everyone who sees the moment sees the whole conversation** and can join in, the sender too; reactions and comments **come along** when a moment goes public (user's choices, 2026-12-20).
+- **One ID for everything**: the archive ID is the live moment's ID (`clientID`) and the public moment's ID, so reactions and comments just hang off it; nothing is copied when a moment goes public.
+- **No new event types**: `comment` / `reaction` plus an optional `aboutMoment`. A new enum case would have made build 7 fail to decode the whole inbox (all notifications gone). The app now also decodes unknown types as `.unknown` and skips them, so later builds can add types safely.
+- **Who's told**: the owner on reactions; the owner and everyone who commented before on comments, so replies reach the conversation.
+
+**Open**
+- Story player / Journal player don't show the bar yet.
+- Comment/reaction notifications are off by default (post-era setting); probably should be on now.
+- A moment made public after it expired starts without its conversation.
+
+**Next**
+- Build 7 upload once the Apple agreement is accepted; M10.3 goes into build 8 after that.
+- M10c cleanup.
+
+---
+
 ## 2026-12-20 — M10.1: version gate (plus M10.2 follow-ups)
 
 **Done**

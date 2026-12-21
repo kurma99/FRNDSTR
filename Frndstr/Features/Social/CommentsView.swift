@@ -1,9 +1,10 @@
 import FrndstrAPI
 import SwiftUI
 
-/// Comment sheet: caption on top, conversation, and a glass composer pinned to the bottom.
+/// Comment sheet for a post or a moment: caption on top, conversation, and a glass composer pinned to
+/// the bottom. On a moment everyone who can see it is in the same conversation, its sender included.
 struct CommentsView: View {
-    let post: PostDTO
+    let target: SocialTarget
     var onCountChange: (Int) -> Void
 
     @Environment(AppModel.self) private var app
@@ -18,8 +19,8 @@ struct CommentsView: View {
     var body: some View {
         NavigationStack {
             List {
-                if let caption = post.caption {
-                    CommentRow(author: post.author, text: caption, date: post.createdAt)
+                if let caption = target.caption {
+                    CommentRow(author: target.owner, text: caption, date: target.date)
                         .listRowSeparator(.hidden)
                 }
                 ForEach(comments) { comment in
@@ -106,13 +107,13 @@ struct CommentsView: View {
 
     private func canDelete(_ comment: CommentDTO) -> Bool {
         guard let me = app.currentUser?.id else { return false }
-        return comment.author.id == me || post.author.id == me
+        return comment.author.id == me || target.owner.id == me
     }
 
     private func load() async {
         guard let client = app.client else { return }
         do {
-            comments = try await client.comments(for: post.id)
+            comments = try await client.comments(for: target)
             onCountChange(comments.count)
         } catch {
             app.handle(error)
@@ -128,7 +129,7 @@ struct CommentsView: View {
         Task {
             defer { isSending = false }
             do {
-                let comment = try await client.addComment(body, to: post.id)
+                let comment = try await client.addComment(body, to: target)
                 withAnimation(.snappy) { comments.append(comment) }
                 text = ""
                 onCountChange(comments.count)
@@ -145,7 +146,7 @@ struct CommentsView: View {
         onCountChange(comments.count)
         Task {
             do {
-                try await client.deleteComment(comment.id)
+                try await client.deleteComment(comment, from: target)
             } catch {
                 app.handle(error)
                 errorMessage = error.localizedDescription

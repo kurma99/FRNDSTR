@@ -65,7 +65,12 @@ struct PublicMomentController: RouteCollection {
 
         let rows = try await query.all()
         let page = Array(rows.prefix(limit))
-        return PublicFeedPage(items: try page.map { try $0.toDTO() },
+        let social = try await MomentSocialStore.summaries(for: page.compactMap(\.id), viewerID: viewerID, on: req.db)
+        return PublicFeedPage(items: try page.map { row in
+                                  var dto = try row.toDTO()
+                                  dto.social = social[dto.id]
+                                  return dto
+                              },
                               nextCursor: rows.count > limit ? page.last?.id?.uuidString : nil)
     }
 
@@ -147,6 +152,8 @@ struct PublicMomentController: RouteCollection {
         guard row.$owner.id == ownerID else { throw Abort(.notFound) }
         try await row.delete(on: req.db)
         try? FileManager.default.removeItem(atPath: PublicMoment.directory(for: id, in: req.application))
+        // Its reactions and comments go too, unless it's still live.
+        try await MomentSocialStore.purge([id], on: req.db)
         return .noContent
     }
 

@@ -110,6 +110,58 @@ final class FrndstrUITests: XCTestCase {
         }
     }
 
+    // MARK: Reactions & comments (M10.3)
+
+    /// On a friend's public moment: react, comment, see it in the thread, and take both back again.
+    @MainActor
+    func testReactAndCommentOnAPublicMoment() throws {
+        let app = launch(.friends)
+        let cards = publicMomentCards(in: app)
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 20))
+        // A friend's card (not your own "You, …").
+        let card = try XCTUnwrap(cards.allElementsBoundByIndex.first { !$0.staticTexts.firstMatch.label.hasPrefix("You,") },
+                                 "no friend's public moment in the demo feed")
+
+        // React with the first emoji of the palette, then take it back.
+        let react = card.buttons["momentReactButton"]
+        XCTAssertTrue(react.waitForExistence(timeout: 5))
+        let before = react.label
+        react.tap()
+        let emoji = app.popovers.buttons.firstMatch
+        XCTAssertTrue(emoji.waitForExistence(timeout: 5))
+        let picked = emoji.label
+        emoji.tap()
+        if before == "Your reaction \(picked)" {
+            // It was already ours, so that took it back; pick it again.
+            waitUntil("the reaction is gone") { react.label == "React" }
+            react.tap()
+            app.popovers.buttons[picked].tap()
+        }
+        waitUntil("the button shows the new reaction") { react.label == "Your reaction \(picked)" }
+
+        // Comment, see it in the conversation, delete it again.
+        card.buttons["momentCommentsButton"].tap()
+        let field = app.textFields["commentField"].exists ? app.textFields["commentField"] : app.textViews["commentField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        let text = "UI test \(Int.random(in: 1000...9999))"
+        field.tap()
+        field.typeText(text)
+        app.buttons["sendCommentButton"].tap()
+        let comment = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(comment.waitForExistence(timeout: 10))
+        comment.press(forDuration: 1)
+        app.buttons["Delete"].firstMatch.tap()
+        waitUntil("the comment is gone") { !comment.exists }
+        app.buttons["Done"].firstMatch.tap()
+
+        // Leave the reaction as it was.
+        if !before.hasPrefix("Your reaction") {
+            react.tap()
+            app.popovers.buttons[picked].tap()
+            waitUntil("the reaction is taken back") { react.label == "React" }
+        }
+    }
+
     // MARK: Journal
 
     @MainActor

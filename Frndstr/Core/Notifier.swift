@@ -43,7 +43,7 @@ enum NotificationSettings {
             switch self {
             case .moments: "New moments for me"
             case .posts: "New family posts"
-            case .commentsAndReactions: "Comments & reactions on my posts"
+            case .commentsAndReactions: "Comments & reactions"
             case .friendRequests: "Friend requests"
             case .dailyMomentTime: "Daily moment time"
             case .streakReminder: "Streak reminder (20:00)"
@@ -55,12 +55,14 @@ enum NotificationSettings {
         UserDefaults.standard.object(forKey: kind.key) as? Bool ?? kind.defaultValue
     }
 
-    static func kind(for type: EventType) -> Kind {
+    /// `nil` for event types from a newer server: those aren't shown.
+    static func kind(for type: EventType) -> Kind? {
         switch type {
         case .moment: .moments
         case .post: .posts
         case .comment, .reaction: .commentsAndReactions
         case .friendRequest, .friendAccepted: .friendRequests
+        case .unknown: nil
         }
     }
 }
@@ -73,7 +75,8 @@ struct NotificationText: Equatable {
     /// Groups notifications in Notification Center.
     var thread: String
 
-    static func make(for event: EventDTO) -> NotificationText {
+    /// `nil` for event types this build doesn't know (from a newer server).
+    static func make(for event: EventDTO) -> NotificationText? {
         let name = event.actor?.displayName ?? String(localized: "Someone")
         switch event.type {
         case .moment:
@@ -84,6 +87,13 @@ struct NotificationText: Equatable {
             return .init(title: String(localized: "\(name) shared a new post"),
                          body: event.text ?? String(localized: "Tap to see it."),
                          route: event.refID.map(NotificationRoute.post) ?? .moments, thread: "posts")
+        // On a moment (M10.3) the comment may be a reply in a conversation you're part of.
+        case .comment where event.aboutMoment == true:
+            return .init(title: String(localized: "\(name) commented on a moment"),
+                         body: event.text ?? "", route: .moments, thread: "activity")
+        case .reaction where event.aboutMoment == true:
+            return .init(title: String(localized: "\(name) reacted \(event.text ?? "") to your moment"),
+                         body: "", route: .moments, thread: "activity")
         case .comment:
             return .init(title: String(localized: "\(name) commented on your post"),
                          body: event.text ?? "", route: event.refID.map(NotificationRoute.post) ?? .moments,
@@ -99,6 +109,8 @@ struct NotificationText: Equatable {
             return .init(title: String(localized: "\(name) accepted your friend request"),
                          body: String(localized: "You can now send each other moments."),
                          route: .friends, thread: "friends")
+        case .unknown:
+            return nil
         }
     }
 
@@ -154,8 +166,10 @@ final class Notifier: NSObject {
             let stored = UserDefaults.standard.string(forKey: cursorKey)
             let page = try await client.inbox(since: stored)
             UserDefaults.standard.set(page.cursor, forKey: cursorKey)
-            for event in page.events where NotificationSettings.isEnabled(NotificationSettings.kind(for: event.type)) {
-                await post(NotificationText.make(for: event), id: "event-\(event.id.uuidString)")
+            for event in page.events {
+                guard let kind = NotificationSettings.kind(for: event.type), NotificationSettings.isEnabled(kind),
+                      let text = NotificationText.make(for: event) else { continue }
+                await post(text, id: "event-\(event.id.uuidString)")
             }
         } catch {
             app.handle(error)

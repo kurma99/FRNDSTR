@@ -11,20 +11,39 @@ import Testing
         EventDTO(id: UUID(), type: type, actor: anna, refID: ref, text: text, createdAt: .now)
     }
 
-    @Test func momentAndPostTextsRouteCorrectly() {
-        let moment = NotificationText.make(for: event(.moment))
+    @Test func momentAndPostTextsRouteCorrectly() throws {
+        let moment = try #require(NotificationText.make(for: event(.moment)))
         #expect(moment.title == "Anna sent you a moment")
         #expect(moment.route == .moments)
 
         let postID = UUID()
-        let post = NotificationText.make(for: event(.post, text: "Kuchen!", ref: postID))
+        let post = try #require(NotificationText.make(for: event(.post, text: "Kuchen!", ref: postID)))
         #expect(post.title == "Anna shared a new post")
         #expect(post.body == "Kuchen!")
         #expect(post.route == .post(postID))
 
-        let reaction = NotificationText.make(for: event(.reaction, text: "🔥", ref: postID))
+        let reaction = try #require(NotificationText.make(for: event(.reaction, text: "🔥", ref: postID)))
         #expect(reaction.title == "Anna reacted 🔥 to your post")
-        #expect(NotificationText.make(for: event(.friendRequest, ref: nil)).route == .friends)
+        #expect(NotificationText.make(for: event(.friendRequest, ref: nil))?.route == .friends)
+    }
+
+    /// M10.3: comments and reactions on moments come as the same types with `aboutMoment`.
+    @Test func momentCommentsAndReactionsOpenMoments() throws {
+        var comment = event(.comment, text: "Nice view!")
+        comment.aboutMoment = true
+        let commentText = try #require(NotificationText.make(for: comment))
+        #expect(commentText.title == "Anna commented on a moment")
+        #expect(commentText.body == "Nice view!" && commentText.route == .moments)
+
+        var reaction = event(.reaction, text: "❤️")
+        reaction.aboutMoment = true
+        #expect(NotificationText.make(for: reaction)?.title == "Anna reacted ❤️ to your moment")
+    }
+
+    /// Event types from a newer server are skipped, not shown and not a crash.
+    @Test func unknownEventsAreSkipped() {
+        #expect(NotificationText.make(for: event(.unknown)) == nil)
+        #expect(NotificationSettings.kind(for: .unknown) == nil)
     }
 
     @Test(arguments: [NotificationRoute.moments, .friends, .post(UUID())])

@@ -39,13 +39,14 @@ enum PreviewData {
 
     static func moment(_ number: Int, from sender: UserDTO, hoursAgo: Double, caption: String? = nil,
                        locked: Bool = false, location: PostLocation? = nil,
-                       recipients: [MomentRecipientDTO]? = nil) -> MomentDTO {
+                       recipients: [MomentRecipientDTO]? = nil, social: MomentSocial? = MomentSocial()) -> MomentDTO {
         let createdAt = Date.now.addingTimeInterval(-hoursAgo * 3600)
         return MomentDTO(id: id(100 + number), sender: sender, caption: caption, createdAt: createdAt,
                          expiresAt: createdAt.addingTimeInterval(API.Moments.lifetime), isLocked: locked,
                          backPath: locked ? nil : "preview/moment/\(number)/back",
                          frontPath: locked ? nil : "preview/moment/\(number)/front",
-                         recipients: recipients, layout: MomentLayout(), location: locked ? nil : location)
+                         recipients: recipients, layout: MomentLayout(), location: locked ? nil : location,
+                         social: locked ? nil : social)
     }
 
     /// Nobody sent anything today, and you haven't either.
@@ -60,14 +61,16 @@ enum PreviewData {
 
     /// You posted: friends' moments are unlocked, and yours shows who saw it.
     static let postedFeed = MomentsFeed(hasPostedToday: true, received: [
-        moment(1, from: anna, hoursAgo: 1, caption: "Hi from the demo", location: hamburg),
+        moment(1, from: anna, hoursAgo: 1, caption: "Hi from the demo", location: hamburg,
+               social: MomentSocial(reactions: [ReactionCount(emoji: "🔥", count: 2), ReactionCount(emoji: "😂", count: 1)],
+                                    myReaction: "🔥", commentCount: 3)),
         moment(2, from: ben, hoursAgo: 3),
     ], sent: [
         moment(10, from: me, hoursAgo: 0.5, caption: "Coffee first", location: kiel, recipients: [
             MomentRecipientDTO(user: anna, viewedAt: .now, screenshotAt: nil),
             MomentRecipientDTO(user: ben, viewedAt: .now, screenshotAt: .now),
             MomentRecipientDTO(user: cleo, viewedAt: nil, screenshotAt: nil),
-        ]),
+        ], social: MomentSocial(reactions: [ReactionCount(emoji: "❤️", count: 2)], commentCount: 1)),
     ])
 
     static let streaks = [
@@ -81,10 +84,11 @@ enum PreviewData {
     // MARK: Public moments
 
     static func publicMoment(_ number: Int, owner: UserDTO, hoursAgo: Double, caption: String? = nil,
-                             location: PostLocation? = nil) -> PublicMomentDTO {
+                             location: PostLocation? = nil, social: MomentSocial = MomentSocial()) -> PublicMomentDTO {
         PublicMomentDTO(id: id(200 + number), owner: owner, caption: caption,
                         takenAt: .now.addingTimeInterval(-hoursAgo * 3600), location: location,
-                        imagePath: "preview/public/\(number)/image", thumbnailPath: "preview/public/\(number)/thumb")
+                        imagePath: "preview/public/\(number)/image", thumbnailPath: "preview/public/\(number)/thumb",
+                        social: social)
     }
 
     /// Yours that friends don't see yet ("Friends see it in …").
@@ -95,7 +99,8 @@ enum PreviewData {
     /// Newest first, like `GET /api/feed`.
     static let publicMoments = [
         ownLivePublic,
-        publicMoment(3, owner: anna, hoursAgo: 30, caption: "Harbour at dawn", location: hamburg),
+        publicMoment(3, owner: anna, hoursAgo: 30, caption: "Harbour at dawn", location: hamburg,
+                     social: MomentSocial(reactions: [ReactionCount(emoji: "❤️", count: 3)], myReaction: "❤️", commentCount: 4)),
         ownPublic,
         publicMoment(4, owner: ben, hoursAgo: 75),
         publicMoment(5, owner: cleo, hoursAgo: 100, caption: "Look who's visiting!", location: kiel),

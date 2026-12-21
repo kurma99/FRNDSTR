@@ -52,14 +52,14 @@ struct PostCardView: View {
         }
         .overlay(alignment: .top) { toastView }
         .sheet(isPresented: $showComments) {
-            CommentsView(post: post) { count in
+            CommentsView(target: SocialTarget(post: post)) { count in
                 var updated = post
                 updated.commentCount = count
                 onUpdate(updated)
             }
         }
         .sheet(isPresented: $showReactions) {
-            ReactionsListView(post: post)
+            ReactionsListView(target: SocialTarget(post: post))
         }
         .sheet(isPresented: $showSaveOptions) {
             SaveOptionsSheet(post: post) { options in save(with: options) }
@@ -294,36 +294,6 @@ struct PostCardView: View {
                 showToast(error.localizedDescription)
             }
         }
-    }
-}
-
-/// Row of emoji reactions in a glass capsule.
-struct ReactionPicker: View {
-    let emojis: [String]
-    let selected: String?
-    let onPick: (String) -> Void
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(emojis, id: \.self) { emoji in
-                Button {
-                    onPick(emoji)
-                } label: {
-                    Text(emoji)
-                        .font(.system(size: 30))
-                        .padding(6)
-                        .background {
-                            if emoji == selected {
-                                Circle().fill(.tint.opacity(0.25))
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(emoji)
-            }
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
     }
 }
 

@@ -63,6 +63,26 @@ private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
         #expect(streaks[0].count == 4 && streaks[0].isAtRisk)
     }
 
+    /// A newer server's event type must not stop this build from reading the rest of the inbox.
+    @Test func unknownEventTypesDontBreakTheInbox() throws {
+        let page = try decode(InboxPage.self, #"""
+            {"events":[{"id":"0B2D3E4F-4444-4A5B-8C9D-000000000005","type":"somethingNew","createdAt":"2026-12-20T08:00:00Z"},
+                       {"id":"0B2D3E4F-4444-4A5B-8C9D-000000000006","type":"comment","refID":"0B2D3E4F-2222-4A5B-8C9D-000000000002",
+                        "text":"Nice","createdAt":"2026-12-20T08:01:00Z","aboutMoment":true}],
+             "cursor":"1"}
+            """#)
+        #expect(page.events.map(\.type) == [.unknown, .comment])
+        #expect(page.events[1].aboutMoment == true)
+    }
+
+    @Test func momentSocialPredictsReactionChanges() {
+        let start = MomentSocial(reactions: [ReactionCount(emoji: "🔥", count: 2)], myReaction: "🔥", commentCount: 1)
+        let switched = start.applying("❤️")
+        #expect(switched.myReaction == "❤️" && switched.totalReactions == 2 && switched.commentCount == 1)
+        #expect(Set(switched.reactions) == [ReactionCount(emoji: "🔥", count: 1), ReactionCount(emoji: "❤️", count: 1)])
+        #expect(switched.applying(nil).reactions == [ReactionCount(emoji: "🔥", count: 1)])
+    }
+
     /// What build 7 sends: the server must keep accepting it.
     @Test func requestsFromBuild7() throws {
         let moment = try decode(CreateMomentRequest.self, #"{"recipientIDs":["0B2D3E4F-1111-4A5B-8C9D-000000000001"]}"#)

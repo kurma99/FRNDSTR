@@ -66,7 +66,7 @@ struct FriendsFeedView: View {
                 ForEach(feedModel.items) { moment in
                     PublicMomentCard(moment: moment, isOwn: moment.owner.id == app.currentUser?.id) {
                         feedModel.remove(moment.id)
-                    }
+                    } onSocialChange: { feedModel.updateSocial($0, for: moment.id) }
                     .onAppear {
                         if moment.id == feedModel.items.last?.id {
                             Task { await feedModel.loadMore(using: app) }
@@ -200,6 +200,7 @@ struct PublicMomentCard: View {
     /// `false` for image tests: `ImageRenderer` crashes on a `Menu`.
     var showsMenu = true
     var onMadePrivate: () -> Void
+    var onSocialChange: (MomentSocial) -> Void = { _ in }
 
     @Environment(AppModel.self) private var app
     @State private var errorMessage: String?
@@ -220,6 +221,10 @@ struct PublicMomentCard: View {
                 .accessibilityAddTraits(.isImage)
             if let caption = moment.caption {
                 Text(caption).font(.body)
+            }
+            // Reactions and the conversation, including the ones from while it was live (M10.3).
+            if let social = moment.social {
+                MomentSocialBar(target: SocialTarget(publicMoment: moment), social: social, onChange: onSocialChange)
             }
         }
         .alert("Couldn't make it private", isPresented: Binding(

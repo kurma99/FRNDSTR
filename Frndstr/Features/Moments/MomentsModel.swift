@@ -38,6 +38,14 @@ final class MomentsModel {
     var received: [MomentDTO] { feed?.received ?? [] }
     var sent: [MomentDTO] { feed?.sent ?? [] }
 
+    /// A reaction or comment changed on one of them (M10.3).
+    func updateSocial(_ social: MomentSocial, for id: UUID) {
+        guard var feed else { return }
+        if let index = feed.received.firstIndex(where: { $0.id == id }) { feed.received[index].social = social }
+        if let index = feed.sent.firstIndex(where: { $0.id == id }) { feed.sent[index].social = social }
+        self.feed = feed
+    }
+
     /// Received moments you haven't opened yet (tab badge).
     var unseenCount: Int { received.filter { !viewedIDs.contains($0.id) }.count }
 
