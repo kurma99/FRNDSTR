@@ -53,7 +53,6 @@ struct MomentFlowView: View {
 struct ShareOptions {
     var audience: MomentSettings.Audience
     var selected: Set<UUID>
-    var shareAsPost: Bool
     /// Off for every new moment: keeping one public is a choice made each time.
     var keepPublic = false
     var saveToPhotos: Bool
@@ -65,7 +64,6 @@ struct ShareOptions {
         return ShareOptions(
             audience: defaults.string(forKey: MomentSettings.audienceKey).flatMap(MomentSettings.Audience.init(rawValue:)) ?? .allFriends,
             selected: MomentSettings.lastSelected,
-            shareAsPost: defaults.bool(forKey: MomentSettings.shareAsPostKey),
             saveToPhotos: defaults.object(forKey: MomentSettings.saveToPhotosKey) as? Bool ?? true,
             addLocation: defaults.object(forKey: MomentSettings.addLocationKey) as? Bool ?? true
         )
@@ -75,7 +73,14 @@ struct ShareOptions {
 /// Looks up where the moment is being taken (current location + place name).
 @Observable
 final class MomentLocation {
-    private(set) var state: ComposeModel.LocationState = .off
+    enum State: Equatable {
+        case off
+        case locating
+        case found(PostLocation)
+        case failed(String)
+    }
+
+    private(set) var state: State = .off
     @ObservationIgnored private var lookup: Task<Void, Never>?
 
     func setEnabled(_ enabled: Bool) {
@@ -85,13 +90,13 @@ final class MomentLocation {
             state = .off
             return
         }
-        state = .locating(.currentPosition)
+        state = .locating
         lookup = Task {
             do {
                 let current = try await LocationProvider.currentLocation()
                 let named = await LocationProvider.named(PostLocation(
                     latitude: current.coordinate.latitude, longitude: current.coordinate.longitude, placeName: nil))
-                if !Task.isCancelled { state = .found(named, .currentPosition) }
+                if !Task.isCancelled { state = .found(named) }
             } catch {
                 if !Task.isCancelled { state = .failed(error.localizedDescription) }
             }
@@ -101,7 +106,7 @@ final class MomentLocation {
     /// The place once found, waiting for a lookup that's still running.
     func resolved() async -> PostLocation? {
         await lookup?.value
-        if case let .found(location, _) = state { return location }
+        if case let .found(location) = state { return location }
         return nil
     }
 }
@@ -255,17 +260,6 @@ struct MomentSendView: View {
 
     private var optionsSection: some View {
         VStack(spacing: 0) {
-            Toggle(isOn: $options.shareAsPost) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Share as a post when it's over")
-                    Text("After 24 hours both photos appear as one post in the feed for everyone on \(app.instanceName), dated to when you took it.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.vertical, 10)
-            .accessibilityIdentifier("sharePostToggle")
-            Divider()
             Toggle(isOn: $options.keepPublic) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Keep public")
@@ -357,7 +351,7 @@ struct MomentSendView: View {
                 let place = options.addLocation ? await location.resolved() : nil
                 let result = try await model.send(moment, id: momentID, takenAt: takenAt, to: recipients,
                                                   allFriends: options.audience == .allFriends && !isJustForMe,
-                                                  location: place, shareAsPost: options.shareAsPost,
+                                                  location: place,
                                                   keepPublic: options.keepPublic,
                                                   saveToPhotos: options.saveToPhotos, using: app)
                 if result.warnings.isEmpty && !result.queued {
@@ -373,9 +367,31 @@ struct MomentSendView: View {
     }
 }
 
+/// Says where the moment was taken while it's looked up and once it's found, so it's never a surprise.
+struct LocationStatusText: View {
+    let state: MomentLocation.State
+    var offText: LocalizedStringKey?
+
+    var body: some View {
+        switch state {
+        case .off:
+            if let offText { Text(offText).foregroundStyle(.secondary) }
+        case .locating:
+            Label("Taking your current position…", systemImage: "location")
+                .foregroundStyle(.secondary)
+        case let .found(location):
+            let place = location.placeName ?? String(format: "%.4f, %.4f", location.latitude, location.longitude)
+            Label("Your current position: \(place)", systemImage: "location.fill")
+                .foregroundStyle(.secondary)
+        case let .failed(message):
+            Text(message).foregroundStyle(.red)
+        }
+    }
+}
+
 #if DEBUG
 #Preview("Send step, Keep public on") {
-    @Previewable @State var options = ShareOptions(audience: .allFriends, selected: [], shareAsPost: false,
+    @Previewable @State var options = ShareOptions(audience: .allFriends, selected: [],
                                                    keepPublic: true, saveToPhotos: true, addLocation: false)
     MomentSendView(moment: PreviewData.editedMoment, options: $options, location: MomentLocation(),
                    model: PreviewData.momentsModel(PreviewData.emptyFeed), friends: PreviewData.friendsModel()) {}
@@ -384,7 +400,7 @@ struct MomentSendView: View {
 
 #Preview("Send step, selected friends") {
     @Previewable @State var options = ShareOptions(audience: .selectedFriends, selected: [PreviewData.anna.id],
-                                                   shareAsPost: false, saveToPhotos: false, addLocation: false)
+                                                   saveToPhotos: false, addLocation: false)
     MomentSendView(moment: PreviewData.editedMoment, options: $options, location: MomentLocation(),
                    model: PreviewData.momentsModel(PreviewData.emptyFeed), friends: PreviewData.friendsModel()) {}
         .previewEnvironment()

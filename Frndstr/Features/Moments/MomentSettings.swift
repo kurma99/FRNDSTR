@@ -4,7 +4,6 @@ import FrndstrAPI
 /// Moment defaults, changeable in Settings and used to preselect the send flow.
 enum MomentSettings {
     static let saveToPhotosKey = "moments.saveToPhotos"
-    static let shareAsPostKey = "moments.shareAsPost"
     static let audienceKey = "moments.audience"
     static let mirrorSelfieKey = "moments.mirrorSelfie"
     static let insetCornerKey = "moments.insetCorner"

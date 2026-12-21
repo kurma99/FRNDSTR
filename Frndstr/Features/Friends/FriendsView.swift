@@ -37,7 +37,7 @@ struct FriendsView: View {
                         .foregroundStyle(.secondary)
                 }
                 ForEach(model.overview.friends) { user in
-                    PersonRow(user: user, streak: model.streaks[user.id]) {
+                    PersonRow(user: user, streak: model.streaks[user.id], isFriend: true) {
                         Menu {
                             Button("Remove friend", systemImage: "person.badge.minus", role: .destructive) {
                                 Task { await model.remove(user, using: app) }
@@ -97,26 +97,33 @@ struct FriendsView: View {
 private struct PersonRow<Accessory: View>: View {
     let user: UserDTO
     var streak: StreakDTO? = nil
+    /// Friends link to their moments in the Friends tab; others have none to show.
+    var isFriend = false
     @ViewBuilder var accessory: Accessory
 
     var body: some View {
         HStack(spacing: 12) {
-            NavigationLink(value: user) {
-                HStack(spacing: 12) {
-                    AvatarView(user: user, size: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(user.displayName).font(.body.weight(.semibold)).lineLimit(1)
-                        HStack(spacing: 6) {
-                            Text(verbatim: "@\(user.username)").font(.caption).foregroundStyle(.secondary)
-                            if let streak, streak.count > 0 { StreakBadge(streak: streak) }
-                        }
-                    }
-                }
+            if isFriend {
+                PersonLink(user: user) { person }
+            } else {
+                person
             }
-            .buttonStyle(.plain)
             Spacer()
             accessory
                 .controlSize(.small)
+        }
+    }
+
+    private var person: some View {
+        HStack(spacing: 12) {
+            AvatarView(user: user, size: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(user.displayName).font(.body.weight(.semibold)).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(verbatim: "@\(user.username)").font(.caption).foregroundStyle(.secondary)
+                    if let streak, streak.count > 0 { StreakBadge(streak: streak) }
+                }
+            }
         }
     }
 }

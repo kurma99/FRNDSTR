@@ -3,29 +3,29 @@
 > [!WARNING]
 > This project is vibe coded and unaudited, so host it behind [Tailscale](https://tailscale.com) or [Cloudflare Access](https://www.cloudflare.com/zero-trust/products/access/) and never expose the server directly to the internet.
 
-A private, self-hosted family Instagram with BeReal-style **Moments**: an iOS app plus a small server
-you run yourself with one `docker compose up`.
+A private, self-hosted BeReal-style app for family and friends: daily **Moments** from both cameras,
+public moments your friends can scroll, reactions and comments. An iOS app plus a small server you
+run yourself with one `docker compose up`.
 
 <p align="center">
-  <img src="docs/screenshots/feed.png" width="19%" alt="Feed">
-  <img src="docs/screenshots/post.png" width="19%" alt="Comments">
-  <img src="docs/screenshots/moments.png" width="19%" alt="Moments">
-  <img src="docs/screenshots/moment.png" width="19%" alt="A moment">
-  <img src="docs/screenshots/profile.png" width="19%" alt="Profile">
+  <img src="docs/screenshots/moments.png" width="24%" alt="Moments">
+  <img src="docs/screenshots/moment.png" width="24%" alt="A moment">
 </p>
 <p align="center"><sub>Demo data; photos from <a href="https://unsplash.com">Unsplash</a> via <a href="https://picsum.photos">Lorem Picsum</a>.</sub></p>
 
 ## What it does
 
-- **Posts**: photos and videos (carousel), captions (editable), reactions, comments, a newest-first
-  feed, profiles. Everyone on your server sees everyone's posts.
 - **Moments**: front + back camera at the same time, sent to the friends you pick and gone after 24
   hours. Today's moments from friends stay locked until you've shared your own. Friendship streaks,
-  a shared daily "moment time", a stories row, pinch to resize the small photo.
-- **Memories**: your own moments stay on *your* iPhone as a calendar you can play back.
-- **Public moments**: keep a moment public and your friends see it in the Friends feed once its 24 hours are over.
+  a shared daily "moment time", pinch to resize the small photo.
+- **Reactions & comments** on moments: everyone who sees a moment shares one conversation.
+- **Journal**: your own moments stay on *your* iPhone as a calendar you can play back (with a
+  private backup on your server).
+- **Friends feed**: keep a moment public and your friends see it there once its 24 hours are over;
+  tap a friend to see only theirs.
 - **Save to Photos** with caption, place and date written into the file (you're asked first).
-- **Takeout**: one zip with all your posts, public moments and moments.
+- **Takeout**: one zip with your moments, public moments (with their comments) and any posts from
+  before the app became moments-only.
 - **Admin dashboard** in the browser: first-run setup, people, invite codes, storage, settings.
 - **Private by design**: invite-only, no analytics, no third-party services. The app only talks to
   the server address you type in.

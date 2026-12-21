@@ -110,6 +110,20 @@ final class FrndstrUITests: XCTestCase {
         }
     }
 
+    /// Tapping a friend's name on a moment opens the Friends tab with them selected (M10c).
+    @MainActor
+    func testTappingAFriendShowsTheirMomentsInFriends() throws {
+        let app = launch(.moments)
+        let sender = app.buttons["momentSenderLink"].firstMatch
+        XCTAssertTrue(sender.waitForExistence(timeout: 20), "no moment from a friend in the demo data")
+        let name = sender.label.components(separatedBy: ",").first ?? ""
+        sender.tap()
+
+        XCTAssertTrue(app.tabBars.buttons["Friends"].isSelected)
+        let bubble = bubble(name, in: app)
+        waitUntil("\(name) is selected in the friends bar") { bubble.isSelected }
+    }
+
     // MARK: Reactions & comments (M10.3)
 
     /// On a friend's public moment: react, comment, see it in the thread, and take both back again.

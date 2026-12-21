@@ -11,6 +11,8 @@ struct FriendsFeedView: View {
     /// Whose public moments the feed shows; nil = everyone.
     @State private var filter: UUID?
     @State private var feedModel: PublicFeedModel
+    /// Back to the feed when a person is selected from elsewhere (the friends list is pushed here).
+    @State private var path = NavigationPath()
 
     /// `feedModel` and `filter` let previews start with a loaded feed or a person selected.
     init(friends: FriendsModel, feedModel: PublicFeedModel = PublicFeedModel(), filter: UUID? = nil) {
@@ -26,7 +28,7 @@ struct FriendsFeedView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 24) {
                     FriendsBar(me: app.currentUser, friends: friends.overview.friends,
@@ -55,6 +57,13 @@ struct FriendsFeedView: View {
             // Also reloads after signing in again, so an error from the old session doesn't stick.
             .task(id: FeedRequest(user: filter, token: app.token)) { await feedModel.show(user: filter, using: app) }
             .frndstrDestinations()
+        }
+        // Someone tapped a person (a moment card, the friends list): show theirs.
+        .onChange(of: app.friendsFilterRequest, initial: true) { _, request in
+            guard let request else { return }
+            filter = request
+            path = NavigationPath()
+            app.friendsFilterRequest = nil
         }
     }
 

@@ -83,9 +83,9 @@ struct EditProfileView: View {
         guard let client = app.client else { return }
         run {
             guard let data = try await item.loadTransferable(type: Data.self) else {
-                throw MediaPreparationError.unreadableImage
+                throw AvatarImage.Failure.unreadable
             }
-            let jpeg = try await MediaPreparer.prepareAvatar(data: data)
+            let jpeg = try await AvatarImage.prepare(data: data)
             app.updateCurrentUser(try await client.uploadAvatar(jpeg: jpeg))
             photoItem = nil
         }

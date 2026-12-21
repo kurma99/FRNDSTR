@@ -23,6 +23,13 @@ final class AppModel {
     /// Where a tapped notification wants to go; `MainTabView` consumes it.
     var pendingRoute: NotificationRoute?
 
+    /// Someone tapped a person: `MainTabView` switches to Friends, and `FriendsFeedView` selects them.
+    var friendsFilterRequest: UUID?
+
+    func showInFriends(_ userID: UUID) {
+        friendsFilterRequest = userID
+    }
+
     /// Why the app can't be used with this server right now (M10.1); `ContentView` then shows only
     /// `UpdateRequiredView`, never half-loaded screens.
     enum Blocker: Equatable {

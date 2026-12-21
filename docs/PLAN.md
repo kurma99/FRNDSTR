@@ -1,6 +1,6 @@
 # Frndstr — Plan
 
-Private, self-hosted family Instagram with BeReal-style Moments. This is a living document: update it when decisions change and log the *why* in [JOURNAL.md](JOURNAL.md).
+Private, self-hosted BeReal-style app (moments, public moments, reactions and comments) for family and friends. It started as a family Instagram; M10 (2026-12) made it moments-only. This is a living document: update it when decisions change and log the *why* in [JOURNAL.md](JOURNAL.md).
 
 ## Goals
 - **Posts**: images/videos, caption, recency feed, reactions, comments. Anyone can save them.
@@ -312,9 +312,10 @@ Only matters at the extra-large accessibility text sizes (AX3+); normal sizes ar
 - [x] Fix: every authenticated request remembers the zone the app reports (`TokenAuthenticator`); it's only written when it changes
 
 **M10c — Cleanup**
-- [ ] App: delete Feed, Compose, Profile, Highlights, post endpoints/DTOs, "Share as a post" setting (keep what M10.3 moved to `Features/Social/`)
-- [ ] Server: stop serving post creation, feed, comments and reactions on posts; keep the post tables for takeout only and drop them later in their own migration
-- [ ] README/PLAN: no more "family Instagram"
+- [x] App (2026-12-21, build 8): Feed, Compose, Profile, the video player, post endpoints in `APIClient`, "Share as a post", the post-only "Saving to Photos" settings and the "New family posts" notification setting are gone. Post notifications from older servers are skipped; an old notification tap opens Moments. `SocialTarget` is moments-only
+- [x] **Tapping a person** (a friend's name on a moment, a friend in the friends list) switches to the **Friends tab with them selected** (user's choice); `AppModel.friendsFilterRequest`, `PersonLink`
+- [ ] Server, **only once the minimum app build is 8 or higher** (build 7 still opens `/api/posts/:id` from old notifications): stop serving post creation, feed, comments and reactions on posts; keep the post tables for takeout only and drop them later in their own migration. `FrndstrAPI` keeps the post DTOs until then
+- [x] README: no more "family Instagram"; new screenshots of Friends and Journal still to take
 
 ---
 

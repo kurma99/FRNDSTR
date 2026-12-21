@@ -63,11 +63,6 @@ struct APIClient {
         return url
     }
 
-    /// Media URL with the token in the query, for players that can't send headers.
-    func tokenizedMediaURL(_ path: String) -> URL {
-        url(path, query: token.map { [URLQueryItem(name: API.mediaTokenQueryItem, value: $0)] } ?? [])
-    }
-
     // MARK: Endpoints
 
     func health() async throws -> HealthResponse {
@@ -92,55 +87,6 @@ struct APIClient {
 
     func me() async throws -> UserDTO {
         try await send("GET", API.Path.me)
-    }
-
-    func feed(cursor: String?, author: UUID? = nil, limit: Int = 10) async throws -> FeedPage {
-        var query = [URLQueryItem(name: "limit", value: String(limit))]
-        if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
-        if let author { query.append(URLQueryItem(name: "author", value: author.uuidString)) }
-        return try await send("GET", API.Path.posts, query: query)
-    }
-
-    func createPost(_ body: CreatePostRequest) async throws -> PostDTO {
-        try await send("POST", API.Path.posts, body: body)
-    }
-
-    func post(_ id: UUID) async throws -> PostDTO {
-        try await send("GET", API.Path.post(id))
-    }
-
-    func updateCaption(of id: UUID, to caption: String?) async throws -> PostDTO {
-        try await send("PATCH", API.Path.post(id), body: UpdatePostRequest(caption: caption))
-    }
-
-    func deletePost(_ id: UUID) async throws {
-        let _: Empty = try await send("DELETE", API.Path.post(id))
-    }
-
-    // MARK: Reactions & comments
-
-    func react(to postID: UUID, with emoji: String) async throws -> ReactionSummary {
-        try await send("PUT", API.Path.reaction(postID), body: ReactionRequest(emoji: emoji))
-    }
-
-    func removeReaction(from postID: UUID) async throws -> ReactionSummary {
-        try await send("DELETE", API.Path.reaction(postID))
-    }
-
-    func reactions(for postID: UUID) async throws -> [ReactionDTO] {
-        try await send("GET", API.Path.reactions(postID))
-    }
-
-    func comments(for postID: UUID) async throws -> [CommentDTO] {
-        try await send("GET", API.Path.comments(postID))
-    }
-
-    func addComment(_ text: String, to postID: UUID) async throws -> CommentDTO {
-        try await send("POST", API.Path.comments(postID), body: CreateCommentRequest(text: text))
-    }
-
-    func deleteComment(_ id: UUID) async throws {
-        let _: Empty = try await send("DELETE", API.Path.comment(id))
     }
 
     // MARK: Moment reactions & comments (M10.3)
@@ -177,10 +123,6 @@ struct APIClient {
 
     func users() async throws -> [UserDTO] {
         try await send("GET", API.Path.users)
-    }
-
-    func profile(_ userID: UUID) async throws -> ProfileDTO {
-        try await send("GET", API.Path.user(userID))
     }
 
     func updateProfile(displayName: String) async throws -> UserDTO {
@@ -338,16 +280,6 @@ struct APIClient {
         let file = folder.appending(path: name)
         try FileManager.default.moveItem(at: temporary, to: file)
         return file
-    }
-
-    // MARK: Uploads
-
-    /// Streams a prepared file (JPEG or MP4) to the server.
-    func uploadMedia(fileURL: URL, contentType: String) async throws -> MediaDTO {
-        var request = makeRequest("POST", url(API.Path.media))
-        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
-        let (data, response) = try await perform { try await Self.uploadSession.upload(for: request, fromFile: fileURL) }
-        return try decode(data, response)
     }
 
     // MARK: Plumbing

@@ -15,12 +15,9 @@ nonisolated struct OutboxEntry: Codable, Identifiable, Hashable, Sendable {
     var recipientIDs: [UUID]
     var recipientNames: [String]
     var location: PostLocation?
-    var shareAsPost: Bool
     /// Becomes a public moment once it has arrived. Missing in entries from before public moments.
+    /// (Entries from builds with "Share as a post" still load: their extra keys are ignored.)
     var keepPublic: Bool?
-    /// Post photos already uploaded by an earlier attempt, and when (the server drops unused ones after a day).
-    var postMediaIDs: [UUID]?
-    var postMediaUploadedAt: Date?
     /// Set when the server refused it (not a connection problem). It stays until discarded.
     var failure: String?
 }
@@ -189,29 +186,11 @@ final class MomentOutbox {
                 entry.location = await LocationProvider.named(location)
             }
 
-            var postMediaIDs: [UUID] = []
-            if entry.shareAsPost {
-                let fresh = entry.postMediaUploadedAt.map { Date.now.timeIntervalSince($0) < 12 * 3600 } ?? false
-                if fresh, let uploaded = entry.postMediaIDs, !uploaded.isEmpty {
-                    postMediaIDs = uploaded
-                } else {
-                    // The post gets both photos uncropped: the big one first, then the small one.
-                    let order = entry.layout.swapped ? ["front", "back"] : ["back", "front"]
-                    for name in order {
-                        postMediaIDs.append(try await client.uploadMedia(fileURL: store.photoURL(for: entry.id, name),
-                                                                         contentType: "image/jpeg").id)
-                    }
-                    entry.postMediaIDs = postMediaIDs
-                    entry.postMediaUploadedAt = .now
-                    try? store.update(entry)
-                }
-            }
-
             let back = try Data(contentsOf: store.photoURL(for: entry.id, "back"))
             let front = try Data(contentsOf: store.photoURL(for: entry.id, "front"))
             _ = try await client.sendMoment(back: back, front: front, request: CreateMomentRequest(
                 caption: entry.caption, recipientIDs: entry.recipientIDs, layout: entry.layout,
-                postMediaIDs: postMediaIDs.isEmpty ? nil : postMediaIDs, location: entry.location,
+                location: entry.location,
                 clientID: entry.id, takenAt: entry.takenAt, allFriends: entry.allFriends ? true : nil))
             if entry.keepPublic == true { try await keepPublic(entry.id, using: app) }
         } catch {

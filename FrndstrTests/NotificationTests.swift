@@ -11,20 +11,19 @@ import Testing
         EventDTO(id: UUID(), type: type, actor: anna, refID: ref, text: text, createdAt: .now)
     }
 
-    @Test func momentAndPostTextsRouteCorrectly() throws {
+    @Test func momentTextsRouteCorrectly() throws {
         let moment = try #require(NotificationText.make(for: event(.moment)))
         #expect(moment.title == "Anna sent you a moment")
         #expect(moment.route == .moments)
-
-        let postID = UUID()
-        let post = try #require(NotificationText.make(for: event(.post, text: "Kuchen!", ref: postID)))
-        #expect(post.title == "Anna shared a new post")
-        #expect(post.body == "Kuchen!")
-        #expect(post.route == .post(postID))
-
-        let reaction = try #require(NotificationText.make(for: event(.reaction, text: "🔥", ref: postID)))
-        #expect(reaction.title == "Anna reacted 🔥 to your post")
         #expect(NotificationText.make(for: event(.friendRequest, ref: nil))?.route == .friends)
+    }
+
+    /// Posts are gone (M10c): their events, and comments/reactions on posts, aren't shown.
+    @Test func postEventsAreSkipped() {
+        #expect(NotificationText.make(for: event(.post, text: "Kuchen!")) == nil)
+        #expect(NotificationText.make(for: event(.comment, text: "Nice")) == nil)
+        #expect(NotificationText.make(for: event(.reaction, text: "🔥")) == nil)
+        #expect(NotificationSettings.kind(for: .post) == nil)
     }
 
     /// M10.3: comments and reactions on moments come as the same types with `aboutMoment`.
@@ -52,9 +51,9 @@ import Testing
     }
 
     @Test func defaultsMatchTheDecision() {
-        // On: moments, posts, comments/reactions (M10.3), reminders. Off: friend requests.
+        // On: moments, comments/reactions (M10.3), reminders. Off: friend requests.
         let on = NotificationSettings.Kind.allCases.filter(\.defaultValue)
-        #expect(Set(on) == [.moments, .posts, .commentsAndReactions, .dailyMomentTime, .streakReminder])
+        #expect(Set(on) == [.moments, .commentsAndReactions, .dailyMomentTime, .streakReminder])
         #expect(NotificationSettings.kind(for: .reaction) == .commentsAndReactions)
         #expect(NotificationSettings.kind(for: .friendAccepted) == .friendRequests)
     }

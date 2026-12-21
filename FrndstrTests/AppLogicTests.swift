@@ -45,30 +45,3 @@ import Testing
     }
 }
 
-@MainActor
-@Suite struct ReactionPredictionTests {
-    private func post(reactions: [ReactionCount], mine: String?) -> PostDTO {
-        let user = UserDTO(id: UUID(), username: "anna", displayName: "Anna", createdAt: .now)
-        return PostDTO(id: UUID(), author: user, caption: nil, createdAt: .now, media: [],
-                       reactions: reactions, myReaction: mine)
-    }
-
-    @Test func reactingAddsOne() {
-        let updated = PostCardView.applying("❤️", to: post(reactions: [], mine: nil))
-        #expect(updated.reactions == [ReactionCount(emoji: "❤️", count: 1)])
-        #expect(updated.myReaction == "❤️")
-    }
-
-    @Test func switchingMovesTheCount() {
-        let start = post(reactions: [ReactionCount(emoji: "❤️", count: 2)], mine: "❤️")
-        let updated = PostCardView.applying("😂", to: start)
-        #expect(Set(updated.reactions) == [ReactionCount(emoji: "❤️", count: 1), ReactionCount(emoji: "😂", count: 1)])
-        #expect(updated.totalReactions == 2)
-    }
-
-    @Test func removingDropsEmptyEntries() {
-        let updated = PostCardView.applying(nil, to: post(reactions: [ReactionCount(emoji: "🔥", count: 1)], mine: "🔥"))
-        #expect(updated.reactions.isEmpty)
-        #expect(updated.myReaction == nil)
-    }
-}

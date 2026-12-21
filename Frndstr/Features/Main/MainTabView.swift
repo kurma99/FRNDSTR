@@ -12,7 +12,6 @@ struct MainTabView: View {
     @State private var selection: AppTab = UITestLaunch.initialTab ?? .moments
     @State private var friends = FriendsModel()
     @State private var moments = MomentsModel()
-    @State private var routedPost: PostDTO?
     @State private var showFriendsSheet = false
 
     var body: some View {
@@ -44,18 +43,6 @@ struct MainTabView: View {
         // Profiles (in every tab) show the person's live moments from here.
         .environment(moments)
         .environment(friends)
-        // Notifications about older posts still open them until posts go away (M10c).
-        .sheet(item: $routedPost) { post in
-            NavigationStack {
-                PostDetailView(post: post)
-                    .frndstrDestinations()
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Close", systemImage: "xmark") { routedPost = nil }
-                        }
-                    }
-            }
-        }
         .sheet(isPresented: $showFriendsSheet) {
             NavigationStack {
                 FriendsView(model: friends)
@@ -79,6 +66,12 @@ struct MainTabView: View {
         }
         .onChange(of: app.pendingRoute) { _, route in
             if let route { open(route) }
+        }
+        // Tapping a person anywhere: their moments in Friends (`FriendsFeedView` selects them).
+        .onChange(of: app.friendsFilterRequest) { _, request in
+            guard request != nil else { return }
+            showFriendsSheet = false
+            selection = .friends
         }
         .task {
             // Moments taken without a connection go out first, and again whenever it comes back.
@@ -105,8 +98,9 @@ struct MainTabView: View {
         case .friends:
             selection = .friends
             showFriendsSheet = true
-        case let .post(id):
-            Task { routedPost = try? await app.client?.post(id) }
+        case .post:
+            // Posts are gone (M10c); an old notification about one just opens the app.
+            selection = .moments
         }
     }
 }

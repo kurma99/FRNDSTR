@@ -3,12 +3,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
-    @AppStorage(SaveSettings.askEachTimeKey) private var askEachTime = true
-    @AppStorage(SaveSettings.includeCaptionKey) private var includeCaption = true
-    @AppStorage(SaveSettings.includeLocationKey) private var includeLocation = true
     @AppStorage(Appearance.storageKey) private var appearance: Appearance = .system
     @AppStorage(MomentSettings.saveToPhotosKey) private var saveMomentsToPhotos = true
-    @AppStorage(MomentSettings.shareAsPostKey) private var shareMomentsAsPost = false
     @AppStorage(MomentSettings.audienceKey) private var momentAudience: MomentSettings.Audience = .allFriends
     @AppStorage(MomentSettings.mirrorSelfieKey) private var mirrorSelfie = false
     @AppStorage(MomentSettings.insetCornerKey) private var insetCorner: MomentLayout.Corner = .topLeading
@@ -57,19 +53,6 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle("Ask every time", isOn: $askEachTime)
-                    .accessibilityIdentifier("askEachTimeToggle")
-                Toggle("Include caption", isOn: $includeCaption)
-                Toggle("Include location", isOn: $includeLocation)
-            } header: {
-                Text("Saving to Photos")
-            } footer: {
-                Text(askEachTime
-                     ? "You'll choose what to include each time you save. These are the preselected options."
-                     : "Saved photos and videos get these details written into the file.")
-            }
-
-            Section {
                 Picker("Share with", selection: $momentAudience) {
                     ForEach(MomentSettings.Audience.allCases) { option in
                         Text(option.title).tag(option)
@@ -81,7 +64,6 @@ struct SettingsView: View {
                     }
                 }
                 Toggle("Flip selfie", isOn: $mirrorSelfie)
-                Toggle("Share as a post when it's over", isOn: $shareMomentsAsPost)
                 Toggle("Save my moments to Photos", isOn: $saveMomentsToPhotos)
                 Toggle("Add location to moments", isOn: $addMomentLocation)
             } header: {

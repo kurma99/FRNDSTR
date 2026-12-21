@@ -53,7 +53,7 @@ private func solidImage(_ color: UIColor, size: CGSize) -> UIImage {
     private func entry(takenAt seconds: TimeInterval) -> OutboxEntry {
         OutboxEntry(id: UUID(), takenAt: Date(timeIntervalSince1970: seconds), caption: nil,
                     layout: MomentLayout(insetCorner: .topLeading), allFriends: true, recipientIDs: [],
-                    recipientNames: [], location: nil, shareAsPost: false)
+                    recipientNames: [], location: nil)
     }
 
     @Test func keepsMomentsInTheOrderTheyWereTaken() throws {

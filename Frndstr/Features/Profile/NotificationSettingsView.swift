@@ -29,7 +29,7 @@ struct NotificationSettingsView: View {
             }
 
             Section {
-                ForEach([NotificationSettings.Kind.moments, .posts, .commentsAndReactions, .friendRequests]) { kind in
+                ForEach([NotificationSettings.Kind.moments, .commentsAndReactions, .friendRequests]) { kind in
                     SettingToggle(kind: kind)
                 }
             } header: {

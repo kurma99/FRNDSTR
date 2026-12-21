@@ -45,10 +45,4 @@ nonisolated struct CloudflareAccess: Equatable, Sendable {
         Keychain.set(access?.clientID, for: idAccount)
         Keychain.set(access?.clientSecret, for: secretAccount)
     }
-
-    /// Cookies for players that can't send custom headers. After a request with a valid service token,
-    /// Cloudflare sets a `CF_Authorization` cookie, which `URLSession` keeps in the shared cookie storage.
-    static func cookies(for url: URL) -> [HTTPCookie] {
-        HTTPCookieStorage.shared.cookies(for: url) ?? []
-    }
 }

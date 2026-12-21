@@ -5,6 +5,7 @@ import UserNotifications
 /// Where a notification tap should take the user.
 enum NotificationRoute: Equatable, Hashable {
     case moments
+    /// From notifications delivered before posts were removed (M10c); opens Moments now.
     case post(UUID)
     case friends
 
@@ -27,7 +28,7 @@ enum NotificationRoute: Equatable, Hashable {
 /// Which notifications the user wants (Settings › Notifications). Defaults decided 2026-09-27.
 enum NotificationSettings {
     enum Kind: String, CaseIterable, Identifiable {
-        case moments, posts, commentsAndReactions, friendRequests, dailyMomentTime, streakReminder
+        case moments, commentsAndReactions, friendRequests, dailyMomentTime, streakReminder
         var id: Self { self }
 
         var key: String { "notify.\(rawValue)" }
@@ -35,7 +36,7 @@ enum NotificationSettings {
         var defaultValue: Bool {
             switch self {
             // Comments & reactions are conversations on moments now (M10.3), so they're on too.
-            case .moments, .posts, .commentsAndReactions, .dailyMomentTime, .streakReminder: true
+            case .moments, .commentsAndReactions, .dailyMomentTime, .streakReminder: true
             case .friendRequests: false
             }
         }
@@ -43,7 +44,6 @@ enum NotificationSettings {
         var title: LocalizedStringResource {
             switch self {
             case .moments: "New moments for me"
-            case .posts: "New family posts"
             case .commentsAndReactions: "Comments & reactions"
             case .friendRequests: "Friend requests"
             case .dailyMomentTime: "Daily moment time"
@@ -60,10 +60,10 @@ enum NotificationSettings {
     static func kind(for type: EventType) -> Kind? {
         switch type {
         case .moment: .moments
-        case .post: .posts
         case .comment, .reaction: .commentsAndReactions
         case .friendRequest, .friendAccepted: .friendRequests
-        case .unknown: nil
+        // Posts are gone (M10c); an older server's post events aren't shown.
+        case .post, .unknown: nil
         }
     }
 }
@@ -84,10 +84,6 @@ struct NotificationText: Equatable {
             return .init(title: String(localized: "\(name) sent you a moment"),
                          body: String(localized: "Open Frndstr to see it before it disappears."),
                          route: .moments, thread: "moments")
-        case .post:
-            return .init(title: String(localized: "\(name) shared a new post"),
-                         body: event.text ?? String(localized: "Tap to see it."),
-                         route: event.refID.map(NotificationRoute.post) ?? .moments, thread: "posts")
         // On a moment (M10.3) the comment may be a reply in a conversation you're part of.
         case .comment where event.aboutMoment == true:
             return .init(title: String(localized: "\(name) commented on a moment"),
@@ -95,13 +91,9 @@ struct NotificationText: Equatable {
         case .reaction where event.aboutMoment == true:
             return .init(title: String(localized: "\(name) reacted \(event.text ?? "") to your moment"),
                          body: "", route: .moments, thread: "activity")
-        case .comment:
-            return .init(title: String(localized: "\(name) commented on your post"),
-                         body: event.text ?? "", route: event.refID.map(NotificationRoute.post) ?? .moments,
-                         thread: "activity")
-        case .reaction:
-            return .init(title: String(localized: "\(name) reacted \(event.text ?? "") to your post"),
-                         body: "", route: event.refID.map(NotificationRoute.post) ?? .moments, thread: "activity")
+        // Posts are gone (M10c): post events, and comments/reactions on posts, aren't shown.
+        case .post, .comment, .reaction:
+            return nil
         case .friendRequest:
             return .init(title: String(localized: "\(name) wants to be friends"),
                          body: String(localized: "Friends share daily moments with each other."),

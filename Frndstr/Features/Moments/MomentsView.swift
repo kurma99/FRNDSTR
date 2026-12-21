@@ -328,7 +328,7 @@ private struct ReceivedMomentCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                NavigationLink(value: moment.sender) {
+                PersonLink(user: moment.sender) {
                     HStack(spacing: 10) {
                         AvatarView(user: moment.sender, size: 36)
                         VStack(alignment: .leading, spacing: 1) {
@@ -345,7 +345,7 @@ private struct ReceivedMomentCard: View {
                         }
                     }
                 }
-                .buttonStyle(.plain)
+                .accessibilityIdentifier("momentSenderLink")
                 Spacer()
                 TimeLeftBadge(expiresAt: moment.expiresAt)
             }
@@ -467,12 +467,6 @@ private struct SentMomentCard: View {
                     .foregroundStyle(.orange)
                     .lineLimit(2)
                     .accessibilityIdentifier("screenshotNotice")
-            }
-            if moment.becomesPost == true {
-                Label("Becomes a post when it's over", systemImage: "square.and.arrow.up.on.square")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
             }
             if let social = moment.social {
                 MomentSocialBar(target: SocialTarget(moment: moment), social: social, compact: true,
