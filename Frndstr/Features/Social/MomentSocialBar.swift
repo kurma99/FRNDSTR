@@ -9,6 +9,8 @@ struct MomentSocialBar: View {
     let social: MomentSocial
     /// Small cards (your own moments in the Moments tab): only the counts, tapping opens the conversation.
     var compact = false
+    /// Tells a story player to hold the current moment while the picker or a sheet is open.
+    var onPresentingChange: (Bool) -> Void = { _ in }
     var onChange: (MomentSocial) -> Void
 
     @Environment(AppModel.self) private var app
@@ -30,6 +32,9 @@ struct MomentSocialBar: View {
         }
         .sheet(isPresented: $showReactions) {
             ReactionsListView(target: target)
+        }
+        .onChange(of: showPicker || showComments || showReactions) { _, presenting in
+            onPresentingChange(presenting)
         }
     }
 

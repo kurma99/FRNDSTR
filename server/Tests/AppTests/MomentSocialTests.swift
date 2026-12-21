@@ -182,6 +182,12 @@ private let day: TimeInterval = 86_400
             #expect(try await call(app, .GET, API.Path.momentComments(moment), token: ben).status == .notFound)
             #expect(try await MomentComment.query(on: app.db).count() == 1)
 
+            // Anna still sees her own moment's conversation (Journal), and its summary.
+            #expect(try decoded([CommentDTO].self, try await call(app, .GET, API.Path.momentComments(moment), token: anna)).map(\.text) == ["Hi"])
+            #expect(try decoded(MomentSocial.self, try await call(app, .GET, API.Path.momentSocial(moment), token: anna))
+                    == MomentSocial(reactions: [ReactionCount(emoji: "🔥", count: 1)], commentCount: 1))
+            #expect(try await call(app, .GET, API.Path.momentSocial(moment), token: ben).status == .notFound)
+
             // Weeks later Anna makes it public: the conversation is back for her friends.
             try await PublicMoment(id: moment, ownerID: annaID, caption: nil, takenAt: .now - 20 * day, location: nil).create(on: app.db)
             #expect(try decoded([CommentDTO].self, try await call(app, .GET, API.Path.momentComments(moment), token: ben)).map(\.text) == ["Hi"])

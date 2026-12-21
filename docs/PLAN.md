@@ -296,7 +296,7 @@ The reactions and comments from the old feed move over to moments, so the social
 - [x] App: `CommentsView`, `ReactionsListView`, `ReactionPicker` moved to `Features/Social/` with a post-or-moment `SocialTarget`; `MomentSocialBar` on the cards; notification texts "… commented on a moment" / "… reacted … to your moment"; unknown event types from newer servers are skipped (`EventType.unknown`)
 - [x] Takeout: comments and reactions on your own public moments are included
 - [x] Tests: `MomentSocialTests` (shared conversation, lock, comes along when public, ends with a private moment), FrndstrAPI inbox leniency + reaction prediction, notification texts, UI test `testReactAndCommentOnAPublicMoment`
-- [ ] Not done: the bar in the story player and the Journal memory player (cards only for now)
+- [x] The bar in the story player and the Journal player too (2026-12-21): under the photo, and the player holds while the picker or comments are open. Journal loads each memory's counts with `GET /api/moments/:id/social`; it shows the bar on public memories and on private ones that had a conversation. **The owner always sees their own moment's conversation**, also while it's hidden from everyone else
 - [x] "Comments & reactions" notifications are **on by default** now (2026-12-21; anyone who switched them off keeps them off)
 - **Done when:** a friend reacts and comments on your moment, you get notified, and both show up on the moment; after 24h a private moment's comments are gone and a public one's are still there.
 

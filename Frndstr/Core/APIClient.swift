@@ -145,6 +145,10 @@ struct APIClient {
 
     // MARK: Moment reactions & comments (M10.3)
 
+    func momentSocial(_ id: UUID) async throws -> MomentSocial {
+        try await send("GET", API.Path.momentSocial(id))
+    }
+
     func react(toMoment id: UUID, with emoji: String) async throws -> MomentSocial {
         try await send("PUT", API.Path.momentReaction(id), body: ReactionRequest(emoji: emoji))
     }

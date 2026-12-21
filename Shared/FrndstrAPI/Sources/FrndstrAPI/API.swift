@@ -40,6 +40,8 @@ public enum API {
         // Reactions and comments on a moment (M10.3). The same ID covers the live moment and, once it's
         // public, the public moment, so they come along when a moment goes public.
         public static func momentReaction(_ id: UUID) -> String { "\(moment(id))/reaction" }
+        /// The `MomentSocial` summary on its own (Journal player: the phone has the moment, not its counts).
+        public static func momentSocial(_ id: UUID) -> String { "\(moment(id))/social" }
         public static func momentReactions(_ id: UUID) -> String { "\(moment(id))/reactions" }
         public static func momentComments(_ id: UUID) -> String { "\(moment(id))/comments" }
         public static func momentComment(_ momentID: UUID, _ commentID: UUID) -> String {

@@ -22,8 +22,7 @@ Newest entries on top. For each session: what was done, decisions made (and why)
 - The Friends feed reloads when the session changes, so an error from an old token doesn't stick (found by the UI test after `demo.sh --reset`).
 - Build 7 uploaded to TestFlight.
 
-**Open**
-- Story player / Journal player don't show the bar yet.
+- The bar is in the story player and the Journal player too (`StoryPlayer.footer`); the player holds while it's in use. New `GET /api/moments/:id/social` for Journal, and the owner can always open their own moment's conversation.
 
 **Next**
 - Build 7 upload once the Apple agreement is accepted; M10.3 goes into build 8 after that.

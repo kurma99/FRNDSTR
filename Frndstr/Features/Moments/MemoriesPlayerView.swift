@@ -12,6 +12,9 @@ struct MemoriesPlayerView: View {
     @State private var memories: [ArchivedMoment]
     @State private var pendingDelete: ArchivedMoment?
     @State private var message: String?
+    /// Reactions and comment counts from the server, per memory, loaded as each one comes on screen.
+    @State private var socials: [UUID: MomentSocial] = [:]
+    @State private var isSocialOpen = false
 
     init(memories: [ArchivedMoment], startIndex: Int, archive: MomentArchive) {
         _memories = State(initialValue: memories)
@@ -21,7 +24,7 @@ struct MemoriesPlayerView: View {
 
     var body: some View {
         StoryPlayer(items: memories, startIndex: startIndex, secondsPerItem: Self.secondsPerMoment,
-                    isHeld: pendingDelete != nil || message != nil) { memory in
+                    onShow: loadSocial, isHeld: pendingDelete != nil || message != nil || isSocialOpen) { memory in
             ArchivedMomentPhotos(memory: memory, archive: archive)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(memory.caption ?? String(localized: "Moment"))
@@ -46,6 +49,13 @@ struct MemoriesPlayerView: View {
             }
             Button("Delete memory", systemImage: "trash", role: .destructive) { pendingDelete = memory }
         }
+        .footer { memory in
+            if let social = socials[memory.id], let me = app.currentUser, showsSocial(social, for: memory) {
+                MomentSocialBar(target: SocialTarget(memory: memory, owner: me), social: social,
+                                onPresentingChange: { isSocialOpen = $0 }) { socials[memory.id] = $0 }
+                    .foregroundStyle(.white)
+            }
+        }
         .confirmationDialog("Delete this memory?", isPresented: Binding(
             get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }
         ), titleVisibility: .visible, presenting: pendingDelete) { memory in
@@ -57,6 +67,20 @@ struct MemoriesPlayerView: View {
             Text("It's removed from this iPhone and from your backup on the server, so it can't be recovered.")
         }
         .alert(message ?? "", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {}
+    }
+
+    /// Public ones always (friends can react there); private ones only if they had a conversation,
+    /// which only you see now.
+    private func showsSocial(_ social: MomentSocial, for memory: ArchivedMoment) -> Bool {
+        PublicMoments.shared.isPublic(memory.id) || social.totalReactions > 0 || social.commentCount > 0
+    }
+
+    /// Older servers (404) and memories the server doesn't know simply show no bar.
+    private func loadSocial(_ memory: ArchivedMoment) {
+        guard socials[memory.id] == nil, let client = app.client else { return }
+        Task {
+            if let social = try? await client.momentSocial(memory.id) { socials[memory.id] = social }
+        }
     }
 }
 

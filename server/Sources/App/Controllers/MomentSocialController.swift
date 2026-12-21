@@ -9,12 +9,21 @@ import Vapor
 struct MomentSocialController: RouteCollection {
     func boot(routes: any RoutesBuilder) throws {
         let moment = routes.grouped(TokenAuthenticator(), User.guardMiddleware()).grouped("moments", ":momentID")
+        moment.get("social", use: summary)
         moment.put("reaction", use: react)
         moment.delete("reaction", use: removeReaction)
         moment.get("reactions", use: reactions)
         moment.get("comments", use: comments)
         moment.post("comments", use: addComment)
         moment.delete("comments", ":commentID", use: deleteComment)
+    }
+
+    /// Reactions and comment count of one moment (for the Journal player).
+    @Sendable
+    func summary(req: Request) async throws -> MomentSocial {
+        let viewerID = try req.auth.require(User.self).requireID()
+        let (momentID, _) = try await Self.viewableMoment(req, viewerID: viewerID)
+        return try await MomentSocialStore.summary(for: momentID, viewerID: viewerID, on: req.db)
     }
 
     // MARK: Reactions
@@ -123,7 +132,8 @@ struct MomentSocialController: RouteCollection {
     // MARK: Access
 
     /// The moment's ID and owner, if the viewer may see it as a live moment (sender, or a recipient
-    /// who has posted today if it's from today) or as a public one. Otherwise 403 (locked) or 404.
+    /// who has posted today if it's from today) or as a public one. The owner always sees their own
+    /// moment's conversation, also while it's hidden from everyone else (Journal). Otherwise 403 (locked) or 404.
     static func viewableMoment(_ req: Request, viewerID: UUID) async throws -> (id: UUID, ownerID: UUID) {
         guard let id = req.parameters.get("momentID", as: UUID.self) else { throw Abort(.badRequest) }
 
@@ -145,6 +155,13 @@ struct MomentSocialController: RouteCollection {
            try await PublicMomentController.canView(published, viewerID: viewerID, on: req.db) {
             return (id, published.$owner.id)
         }
+        // Expired and private: only its owner, recognized by the backup or by the conversation itself.
+        let ownsMemory = try await MemoryBackup.find(id, on: req.db)?.$owner.id == viewerID
+        let ownsConversation = try await MomentComment.query(on: req.db)
+            .filter(\.$momentID == id).filter(\.$owner.$id == viewerID).count() > 0
+        let ownsReactions = try await MomentReaction.query(on: req.db)
+            .filter(\.$momentID == id).filter(\.$owner.$id == viewerID).count() > 0
+        if ownsMemory || ownsConversation || ownsReactions { return (id, viewerID) }
         if locked { throw Abort(.forbidden, reason: "Share your own moment today to see this one.") }
         throw Abort(.notFound, reason: "This moment isn't available anymore.")
     }

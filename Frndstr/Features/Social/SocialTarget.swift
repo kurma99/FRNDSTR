@@ -26,6 +26,11 @@ struct SocialTarget: Hashable {
         self.init(kind: .moment, id: moment.id, owner: moment.owner, caption: moment.caption, date: moment.takenAt)
     }
 
+    /// One of your own moments in Journal.
+    init(memory: ArchivedMoment, owner: UserDTO) {
+        self.init(kind: .moment, id: memory.id, owner: owner, caption: memory.caption, date: memory.createdAt)
+    }
+
     init(kind: Kind, id: UUID, owner: UserDTO, caption: String?, date: Date) {
         self.kind = kind
         self.id = id

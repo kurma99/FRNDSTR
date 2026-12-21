@@ -18,6 +18,8 @@ struct StoryPlayer<Item: Identifiable, Content: View, Header: View, Actions: Vie
     @ViewBuilder var content: (Item) -> Content
     @ViewBuilder var header: (Item) -> Header
     var actions: ((Item) -> Actions)?
+    /// Under the photo, above the progress bar (e.g. reactions and comments). Set with `.footer { … }`.
+    private var footer: ((Item) -> AnyView)?
 
     @Environment(\.dismiss) private var dismiss
     @State private var index: Int
@@ -44,6 +46,13 @@ struct StoryPlayer<Item: Identifiable, Content: View, Header: View, Actions: Vie
 
     private var current: Item? { items.indices.contains(index) ? items[index] : nil }
 
+    /// Adds a row under the photo. Buttons in it win over the player's tap-to-advance.
+    func footer(@ViewBuilder _ make: @escaping (Item) -> some View) -> Self {
+        var player = self
+        player.footer = { AnyView(make($0)) }
+        return player
+    }
+
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
@@ -61,9 +70,15 @@ struct StoryPlayer<Item: Identifiable, Content: View, Header: View, Actions: Vie
         }
         .overlay(alignment: .top) { headerBar }
         .overlay(alignment: .bottom) {
-            SegmentedProgressBar(count: items.count, index: index, progress: progress)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
+            VStack(spacing: 12) {
+                if let footer, let current {
+                    footer(current)
+                        .padding(.horizontal, 20)
+                }
+                SegmentedProgressBar(count: items.count, index: index, progress: progress)
+                    .padding(.horizontal, 16)
+            }
+            .padding(.bottom, 12)
         }
         .contentShape(.rect)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -163,10 +178,12 @@ struct StoryPlayer<Item: Identifiable, Content: View, Header: View, Actions: Vie
 extension StoryPlayer where Actions == EmptyView {
     /// Without a "…" button (friends' moments).
     init(items: [Item], startIndex: Int = 0, secondsPerItem: Double = 3, onShow: @escaping (Item) -> Void = { _ in },
+         isHeld: Bool = false,
          @ViewBuilder content: @escaping (Item) -> Content, @ViewBuilder header: @escaping (Item) -> Header) {
         self.items = items
         self.secondsPerItem = secondsPerItem
         self.onShow = onShow
+        self.isHeld = isHeld
         self.content = content
         self.header = header
         self.actions = nil
@@ -248,12 +265,19 @@ struct LiveMomentsPlayer: View {
 
     @Environment(AppModel.self) private var app
     @State private var shownID: UUID?
+    /// The comments or the emoji picker is open: hold the current moment.
+    @State private var isSocialOpen = false
+
+    /// The model's copy, so a reaction made here shows right away.
+    private func social(of moment: MomentDTO) -> MomentSocial? {
+        (model.received + model.sent).first { $0.id == moment.id }?.social ?? moment.social
+    }
 
     var body: some View {
         StoryPlayer(items: moments, secondsPerItem: 5, onShow: { moment in
             shownID = moment.id
             model.markViewed(moment, using: app)
-        }) { moment in
+        }, isHeld: isSocialOpen) { moment in
             if moment.isLocked {
                 LockedMomentPlaceholder(senderName: moment.sender.displayName)
             } else if let back = moment.backPath, let front = moment.frontPath {
@@ -263,6 +287,13 @@ struct LiveMomentsPlayer: View {
             StoryHeader(date: moment.createdAt, title: moment.sender.displayName,
                         caption: moment.isLocked ? nil : moment.caption,
                         place: moment.isLocked ? nil : moment.location?.placeName)
+        }
+        .footer { moment in
+            if !moment.isLocked, let social = social(of: moment) {
+                MomentSocialBar(target: SocialTarget(moment: moment), social: social,
+                                onPresentingChange: { isSocialOpen = $0 }) { model.updateSocial($0, for: moment.id) }
+                    .foregroundStyle(.white)
+            }
         }
         .task {
             for await _ in NotificationCenter.default.notifications(named: UIApplication.userDidTakeScreenshotNotification) {
@@ -274,3 +305,11 @@ struct LiveMomentsPlayer: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Live moments player") {
+    let model = PreviewData.momentsModel(PreviewData.postedFeed)
+    LiveMomentsPlayer(moments: PreviewData.postedFeed.received, model: model)
+        .previewEnvironment()
+}
+#endif
