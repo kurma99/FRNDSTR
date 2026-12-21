@@ -143,7 +143,7 @@
         <input type="number" name="build" min="0" value="#(minimumBuild)" style="max-width: 120px" aria-label="Minimum app build">
         <button class="primary" type="submit">Save</button>
       </form>
-      <p class="muted">Older builds get a full-screen "Please update Frndstr" instead of half-working. 0 = off. Raise it only once everyone in People shows the new build, and before deploying a server change that removes or renames something.</p>
+      <p class="muted">This server version asks apps older than <strong>build #(builtInMinimumBuild)</strong> to update, automatically: people see a full-screen "Please update Frndstr" instead of a half-working app. You only need this field to require an even newer build; 0 goes back to the server's own minimum. People › App build shows who has updated.</p>
     </section>
   </main>
   #endexport

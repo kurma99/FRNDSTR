@@ -10,6 +10,8 @@ func withTestApp(_ test: (Application, URL) async throws -> Void) async throws {
     defer { try? FileManager.default.removeItem(at: dataDir) }
     var config = AppConfig.fromEnvironment()
     config.dataDirectory = dataDir.path
+    // Tests call the API without `Frndstr-Build`; the version gate has its own tests.
+    config.minimumAppBuild = 0
 
     // Leaf looks for Resources/Views relative to the working directory; point it at the package.
     let packageRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

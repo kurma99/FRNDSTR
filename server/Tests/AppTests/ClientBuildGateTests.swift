@@ -38,6 +38,22 @@ private func status(_ app: Application, _ path: String, token: String? = nil, bu
         }
     }
 
+    /// The minimum that comes with the server version applies by itself; admins can only raise it.
+    @Test func theServerVersionsOwnMinimumAppliesWithoutTheAdmin() async throws {
+        try await withTestApp { app, _ in
+            let anna = try await signUp(app)
+            app.appConfig.minimumAppBuild = 8
+            #expect(try await status(app, API.Path.me, token: anna, build: "7") == .upgradeRequired)
+            #expect(try await status(app, API.Path.me, token: anna, build: "8") == .ok)
+
+            // An admin minimum below it changes nothing; above it, it wins.
+            try await InstanceSetting.setMinimumClientBuild(5, on: app.db)
+            #expect(try await status(app, API.Path.me, token: anna, build: "7") == .upgradeRequired)
+            try await InstanceSetting.setMinimumClientBuild(9, on: app.db)
+            #expect(try await status(app, API.Path.me, token: anna, build: "8") == .upgradeRequired)
+        }
+    }
+
     @Test func remembersWhichBuildEachPersonRuns() async throws {
         try await withTestApp { app, _ in
             let anna = try await signUp(app)

@@ -340,7 +340,8 @@ Only matters at the extra-large accessibility text sizes (AX3+); normal sizes ar
 
 **Compatibility rules (M10.1, 2026-12-20)** — so app builds and servers of different ages keep working together:
 - Only additive changes to the API. New response fields are optional (`?`); new request fields are optional with a server-side default. Never rename or retype a field, never add an enum case an older app could receive without a fallback.
-- Removing or changing an endpoint: ship the app that no longer needs it → wait until People shows everyone on that build → raise the minimum app build → only then deploy the server change.
+- **The minimum app build comes with the server** (2026-12-21): `API.minimumAppBuild` in FrndstrAPI is the app build a release belongs to; the server applies it by itself, the dashboard field can only raise it, and `MIN_APP_BUILD` overrides it in an emergency. **Every release:** bump `CURRENT_PROJECT_VERSION` and `API.minimumAppBuild` together (the app test `ReleaseTests` fails if the app is older), upload the build, and update the server only once it's available in TestFlight.
+- Removing or changing an endpoint: ship the app that no longer needs it → wait until People shows everyone on that build → only then release a server whose minimum is past the old builds.
 - Bump `API.version` when the server gains something a new app build needs; deploy that server before the app build reaches people (the app refuses older servers).
 - `WireFormatFixtureTests` hold the JSON released builds decode; if one fails, the change breaks phones out there. Fix the change, not the fixture.
 

@@ -149,8 +149,9 @@ struct WebController: RouteCollection {
         var endHours: [Int]
         var timeZone: String
         var serverAddress: String
-        /// 0 = off.
+        /// The admin's own minimum (0 = none) and the one that comes with this server version.
         var minimumBuild: Int
+        var builtInMinimumBuild: Int
     }
 
     @Sendable
@@ -178,7 +179,8 @@ struct WebController: RouteCollection {
             startHours: Array(0...23), endHours: Array(1...24),
             timeZone: req.application.appConfig.timeZone.identifier,
             serverAddress: "http://\(host)",
-            minimumBuild: try await InstanceSetting.minimumClientBuild(on: req.db)
+            minimumBuild: try await InstanceSetting.minimumClientBuild(on: req.db),
+            builtInMinimumBuild: req.application.appConfig.minimumAppBuild
         )
         return try await req.view.render("dashboard", context)
     }
@@ -312,8 +314,9 @@ struct WebController: RouteCollection {
         try WebSession.verifyCSRF(req)
         let build = max(0, try req.content.decode(MinimumBuildForm.self).build ?? 0)
         try await InstanceSetting.setMinimumClientBuild(build, on: req.db)
-        WebSession.flash(build == 0 ? "Every app build is allowed again."
-                                    : "Apps older than build \(build) now ask people to update.", req: req)
+        let builtIn = req.application.appConfig.minimumAppBuild
+        WebSession.flash(build > builtIn ? "Apps older than build \(build) now ask people to update."
+                                         : "Back to this server version's minimum: build \(builtIn).", req: req)
         return req.redirect(to: "/admin#settings")
     }
 

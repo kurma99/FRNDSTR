@@ -1,3 +1,4 @@
+import FrndstrAPI
 import Vapor
 
 /// Runtime configuration, read from environment variables (see `.env.example`).
@@ -13,6 +14,9 @@ struct AppConfig: Sendable {
     var zipPath: String = AppConfig.findExecutable("zip") ?? "/usr/bin/zip"
     /// Optional: writes caption/location into photos in takeout zips.
     var exiftoolPath: String? = AppConfig.findExecutable("exiftool")
+    /// Older app builds are asked to update (`ClientBuildGate`). Comes with the server version
+    /// (`API.minimumAppBuild`); `MIN_APP_BUILD` overrides it, e.g. to undo a release that went out early.
+    var minimumAppBuild: Int = API.minimumAppBuild
 
     var databasePath: String { dataDirectory + "/friendster.sqlite" }
     var mediaDirectory: String { dataDirectory + "/media" }
@@ -23,7 +27,8 @@ struct AppConfig: Sendable {
             dataDirectory: Environment.get("DATA_DIR") ?? "./data",
             ffmpegPath: Environment.get("FFMPEG_PATH") ?? findExecutable("ffmpeg") ?? "/usr/bin/ffmpeg",
             ffprobePath: Environment.get("FFPROBE_PATH") ?? findExecutable("ffprobe") ?? "/usr/bin/ffprobe",
-            timeZone: Environment.get("TIME_ZONE").flatMap(TimeZone.init(identifier:)) ?? Self.defaultTimeZone
+            timeZone: Environment.get("TIME_ZONE").flatMap(TimeZone.init(identifier:)) ?? Self.defaultTimeZone,
+            minimumAppBuild: Environment.get("MIN_APP_BUILD").flatMap(Int.init) ?? API.minimumAppBuild
         )
     }
 

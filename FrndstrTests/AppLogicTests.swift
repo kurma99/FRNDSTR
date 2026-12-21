@@ -3,6 +3,16 @@ import FrndstrAPI
 import Testing
 @testable import Frndstr
 
+/// Release safety: the server turns away builds older than `API.minimumAppBuild`, so this build must
+/// never be older than that (bump both together, see `API.minimumAppBuild`).
+@Suite struct ReleaseTests {
+    @Test func thisBuildIsntOlderThanTheMinimumItShipsWith() throws {
+        let build = try #require(Int(APIClient.build), "CFBundleVersion isn't a number: \(APIClient.build)")
+        #expect(build >= API.minimumAppBuild,
+                "Build \(build) would be turned away by a server requiring \(API.minimumAppBuild): bump CURRENT_PROJECT_VERSION.")
+    }
+}
+
 @MainActor
 @Suite struct ServerAddressTests {
     @Test(arguments: [
