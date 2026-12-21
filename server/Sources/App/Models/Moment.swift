@@ -191,8 +191,6 @@ struct MomentJanitor: LifecycleHandler {
             try await moment.delete(on: app.db)
             try? FileManager.default.removeItem(atPath: Moment.directory(for: id, in: app))
         }
-        // Reactions and comments stay only on the ones that are public now.
-        try await MomentSocialStore.purge(try expired.map { try $0.requireID() }, on: app.db)
         if !expired.isEmpty { app.logger.info("Purged \(expired.count) expired moment(s).") }
         // Old notification events aren't needed anymore.
         try await Event.query(on: app.db).filter(\.$createdAt < now.addingTimeInterval(-30 * 24 * 3600)).delete()

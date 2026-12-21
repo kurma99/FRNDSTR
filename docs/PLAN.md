@@ -292,13 +292,12 @@ The reactions and comments from the old feed move over to moments, so the social
 - [x] Same rules as posts had: one reaction per person (reacting again replaces it), the admin-managed reaction palette, no separate "like"; comments as a simple thread
 - [x] **Everyone who can see the moment sees all comments and can join in** (BeReal-style group conversation), the sender included (to reply). Locked moments can't be reacted to or commented on
 - [x] Server: `moment_reactions` / `moment_comments` keyed by the moment's ID (the same live, public and in the archive, so no copying); `MomentSocialController` (`/api/moments/:id/reaction|reactions|comments`); `MomentDTO.social` / `PublicMomentDTO.social` (optional). Events reuse `comment`/`reaction` with an optional `aboutMoment` flag, so build 7's inbox keeps working; the owner and everyone who commented before are told
-- [x] Live moments: reactions and comments go when the moment expires, unless it's public by then (they come along). Made private, or the memory deleted: they go with it
+- [x] **The conversation stays with the moment for good** (2026-12-21): after 24h a private moment's conversation is hidden, not deleted, and comes back whenever the moment is made public, even weeks later from Journal; "Make private" hides it again. Only deleting the memory (or the owner's account, `owner_id` cascades) removes it
 - [x] App: `CommentsView`, `ReactionsListView`, `ReactionPicker` moved to `Features/Social/` with a post-or-moment `SocialTarget`; `MomentSocialBar` on the cards; notification texts "… commented on a moment" / "… reacted … to your moment"; unknown event types from newer servers are skipped (`EventType.unknown`)
 - [x] Takeout: comments and reactions on your own public moments are included
 - [x] Tests: `MomentSocialTests` (shared conversation, lock, comes along when public, ends with a private moment), FrndstrAPI inbox leniency + reaction prediction, notification texts, UI test `testReactAndCommentOnAPublicMoment`
 - [ ] Not done: the bar in the story player and the Journal memory player (cards only for now)
-- [ ] Open: "Comments & reactions" notifications are still **off by default** (from the post era). For conversations on moments they should probably be on
-- [ ] Known limit: a moment made public **after** it expired starts without its live conversation (that was already deleted at 24h)
+- [x] "Comments & reactions" notifications are **on by default** now (2026-12-21; anyone who switched them off keeps them off)
 - **Done when:** a friend reacts and comments on your moment, you get notified, and both show up on the moment; after 24h a private moment's comments are gone and a public one's are still there.
 
 **M10.4 — Large text (low priority)**

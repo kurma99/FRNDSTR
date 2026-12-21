@@ -132,7 +132,8 @@ struct MemoryController: RouteCollection {
             try? FileManager.default.removeItem(atPath: MemoryBackup.directory(for: id, ownerID: ownerID, in: req.application))
             found = true
         }
-        try await MomentSocialStore.purge([id], on: req.db)
+        // The moment is gone from its owner's life, and so is its conversation.
+        try await MomentSocialStore.delete(id, ownerID: ownerID, on: req.db)
         guard found else { throw Abort(.notFound) }
         return .noContent
     }

@@ -52,9 +52,9 @@ import Testing
     }
 
     @Test func defaultsMatchTheDecision() {
-        // On: moments, posts, reminders. Off: comments/reactions, friend requests.
+        // On: moments, posts, comments/reactions (M10.3), reminders. Off: friend requests.
         let on = NotificationSettings.Kind.allCases.filter(\.defaultValue)
-        #expect(Set(on) == [.moments, .posts, .dailyMomentTime, .streakReminder])
+        #expect(Set(on) == [.moments, .posts, .commentsAndReactions, .dailyMomentTime, .streakReminder])
         #expect(NotificationSettings.kind(for: .reaction) == .commentsAndReactions)
         #expect(NotificationSettings.kind(for: .friendAccepted) == .friendRequests)
     }

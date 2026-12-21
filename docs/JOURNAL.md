@@ -16,10 +16,14 @@ Newest entries on top. For each session: what was done, decisions made (and why)
 - **No new event types**: `comment` / `reaction` plus an optional `aboutMoment`. A new enum case would have made build 7 fail to decode the whole inbox (all notifications gone). The app now also decodes unknown types as `.unknown` and skips them, so later builds can add types safely.
 - **Who's told**: the owner on reactions; the owner and everyone who commented before on comments, so replies reach the conversation.
 
+**Follow-ups the same day (after the user's answers)**
+- **Conversations are kept for good**: a private moment's conversation is hidden after 24h, not deleted, and returns when the moment goes public, even weeks later. Only deleting the memory or the owner's account removes it (`owner_id` on both tables, cascading).
+- Comment/reaction notifications are **on by default**.
+- The Friends feed reloads when the session changes, so an error from an old token doesn't stick (found by the UI test after `demo.sh --reset`).
+- Build 7 uploaded to TestFlight.
+
 **Open**
 - Story player / Journal player don't show the bar yet.
-- Comment/reaction notifications are off by default (post-era setting); probably should be on now.
-- A moment made public after it expired starts without its conversation.
 
 **Next**
 - Build 7 upload once the Apple agreement is accepted; M10.3 goes into build 8 after that.

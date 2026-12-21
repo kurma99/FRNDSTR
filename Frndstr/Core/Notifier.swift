@@ -34,8 +34,9 @@ enum NotificationSettings {
 
         var defaultValue: Bool {
             switch self {
-            case .moments, .posts, .dailyMomentTime, .streakReminder: true
-            case .commentsAndReactions, .friendRequests: false
+            // Comments & reactions are conversations on moments now (M10.3), so they're on too.
+            case .moments, .posts, .commentsAndReactions, .dailyMomentTime, .streakReminder: true
+            case .friendRequests: false
             }
         }
 

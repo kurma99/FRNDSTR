@@ -152,8 +152,6 @@ struct PublicMomentController: RouteCollection {
         guard row.$owner.id == ownerID else { throw Abort(.notFound) }
         try await row.delete(on: req.db)
         try? FileManager.default.removeItem(atPath: PublicMoment.directory(for: id, in: req.application))
-        // Its reactions and comments go too, unless it's still live.
-        try await MomentSocialStore.purge([id], on: req.db)
         return .noContent
     }
 

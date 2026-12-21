@@ -52,9 +52,16 @@ struct FriendsFeedView: View {
                 await people
             }
             .task { await friends.refresh(using: app) }
-            .task(id: filter) { await feedModel.show(user: filter, using: app) }
+            // Also reloads after signing in again, so an error from the old session doesn't stick.
+            .task(id: FeedRequest(user: filter, token: app.token)) { await feedModel.show(user: filter, using: app) }
             .frndstrDestinations()
         }
+    }
+
+    /// What the feed shows, and for which session.
+    private struct FeedRequest: Equatable {
+        let user: UUID?
+        let token: String?
     }
 
     // MARK: Feed

@@ -147,30 +147,61 @@ private let day: TimeInterval = 86_400
             #expect(try decoded([CommentDTO].self, try await call(app, .GET, API.Path.momentComments(moment), token: cleo)).map(\.text) == ["Wow"])
             #expect(try await call(app, .PUT, API.Path.momentReaction(moment), token: cleo, json: ReactionRequest(emoji: "❤️")).status == .ok)
 
-            // Made private: gone with it.
+            // Made private: hidden, but kept, and back when it's public again.
             #expect(try await call(app, .DELETE, API.Path.publicMoment(moment), token: anna).status == .noContent)
+            #expect(try await call(app, .GET, API.Path.momentComments(moment), token: cleo).status == .notFound)
+            #expect(try await MomentComment.query(on: app.db).count() == 1)
+            try await PublicMoment(id: moment, ownerID: annaID, caption: nil, takenAt: .now - 2 * day, location: nil).create(on: app.db)
+            let again = try decoded(PublicFeedPage.self, try await call(app, .GET, API.Path.feed, token: cleo))
+            #expect(again.items.first?.social == MomentSocial(reactions: [ReactionCount(emoji: "❤️", count: 1)],
+                                                              myReaction: "❤️", commentCount: 1))
+
+            // Anna deletes the memory: now it's gone for good.
+            #expect(try await call(app, .DELETE, API.Path.memory(moment), token: anna).status == .noContent)
             #expect(try await MomentComment.query(on: app.db).count() == 0)
             #expect(try await MomentReaction.query(on: app.db).count() == 0)
-            #expect(try await call(app, .GET, API.Path.momentComments(moment), token: cleo).status == .notFound)
         }
     }
 
-    @Test func aPrivateMomentsConversationEndsWithIt() async throws {
+    /// Made public long after it expired (from Journal), a moment still has its conversation.
+    @Test func aConversationWaitsForTheMomentToGoPublicLater() async throws {
         try await withTestApp { app, _ in
             let anna = try await signUp(app, username: "anna")
             let ben = try await signUp(app, username: "ben")
             try await befriend(app, anna, ben)
-            let moment = try await liveMoment(app, from: try await id(app, anna), to: [try await id(app, ben)])
+            let annaID = try await id(app, anna)
+            let moment = try await liveMoment(app, from: annaID, to: [try await id(app, ben)])
             _ = try await call(app, .POST, API.Path.momentComments(moment), token: ben, json: CreateCommentRequest(text: "Hi"))
             _ = try await call(app, .PUT, API.Path.momentReaction(moment), token: ben, json: ReactionRequest(emoji: "🔥"))
 
+            // It expires privately: nobody can see the conversation, not even Ben who wrote in it.
             let live = try #require(try await Moment.find(moment, on: app.db))
             live.expiresAt = .now.addingTimeInterval(-1)
             try await live.save(on: app.db)
             try await MomentJanitor.purge(on: app)
+            #expect(try await call(app, .GET, API.Path.momentComments(moment), token: ben).status == .notFound)
+            #expect(try await MomentComment.query(on: app.db).count() == 1)
 
+            // Weeks later Anna makes it public: the conversation is back for her friends.
+            try await PublicMoment(id: moment, ownerID: annaID, caption: nil, takenAt: .now - 20 * day, location: nil).create(on: app.db)
+            #expect(try decoded([CommentDTO].self, try await call(app, .GET, API.Path.momentComments(moment), token: ben)).map(\.text) == ["Hi"])
+            let page = try decoded(PublicFeedPage.self, try await call(app, .GET, API.Path.feed, token: ben))
+            #expect(page.items.first?.social?.reactions == [ReactionCount(emoji: "🔥", count: 1)])
+        }
+    }
+
+    /// Deleting the owner's account takes the conversations on their moments with it.
+    @Test func ownerAccountDeletionRemovesTheirConversations() async throws {
+        try await withTestApp { app, _ in
+            let anna = try await signUp(app, username: "anna")
+            let ben = try await signUp(app, username: "ben")
+            try await befriend(app, anna, ben)
+            let annaID = try await id(app, anna)
+            let moment = try await liveMoment(app, from: annaID, to: [try await id(app, ben)])
+            _ = try await call(app, .POST, API.Path.momentComments(moment), token: ben, json: CreateCommentRequest(text: "Hi"))
+
+            try await User.find(annaID, on: app.db)?.delete(on: app.db)
             #expect(try await MomentComment.query(on: app.db).count() == 0)
-            #expect(try await MomentReaction.query(on: app.db).count() == 0)
         }
     }
 }

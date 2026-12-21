@@ -3,9 +3,11 @@ import FrndstrAPI
 import Vapor
 
 // Reactions and comments on moments (M10.3). `moment_id` is the moment's ID, which is the same for the
-// live moment, the public moment and the owner's archive copy; there's no foreign key because the row
-// may belong to either. While a moment is live or public its reactions and comments exist; once it's
-// neither (expired and private, made private after expiring, deleted), `MomentSocialStore.purge` drops them.
+// live moment, the public moment and the owner's archive copy; there's no foreign key to the moment
+// because the row may belong to either. The conversation stays with the moment for good: while it's
+// neither live nor public nobody can see it, and it's back once the moment is made public (even weeks
+// later from Journal). It only goes when the owner deletes the memory (`MomentSocialStore.delete`) or
+// the owner's account is deleted (`owner_id` cascades).
 
 /// One emoji per person and moment (reacting again replaces it).
 final class MomentReaction: Model, @unchecked Sendable {
@@ -13,14 +15,17 @@ final class MomentReaction: Model, @unchecked Sendable {
 
     @ID(key: .id) var id: UUID?
     @Field(key: "moment_id") var momentID: UUID
+    /// Whose moment it is.
+    @Parent(key: "owner_id") var owner: User
     @Parent(key: "user_id") var user: User
     @Field(key: "emoji") var emoji: String
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
 
     init() {}
 
-    init(momentID: UUID, userID: UUID, emoji: String) {
+    init(momentID: UUID, ownerID: UUID, userID: UUID, emoji: String) {
         self.momentID = momentID
+        self.$owner.id = ownerID
         self.$user.id = userID
         self.emoji = emoji
     }
@@ -31,14 +36,17 @@ final class MomentComment: Model, @unchecked Sendable {
 
     @ID(key: .id) var id: UUID?
     @Field(key: "moment_id") var momentID: UUID
+    /// Whose moment it is.
+    @Parent(key: "owner_id") var owner: User
     @Parent(key: "author_id") var author: User
     @Field(key: "text") var text: String
     @Timestamp(key: "created_at", on: .create) var createdAt: Date?
 
     init() {}
 
-    init(momentID: UUID, authorID: UUID, text: String) {
+    init(momentID: UUID, ownerID: UUID, authorID: UUID, text: String) {
         self.momentID = momentID
+        self.$owner.id = ownerID
         self.$author.id = authorID
         self.text = text
     }
@@ -76,16 +84,10 @@ enum MomentSocialStore {
             commentCount: commentCount)
     }
 
-    /// Drops reactions and comments of moments that are neither live nor public anymore. Call after a
-    /// moment expired, was made private or deleted; a moment that's still one of the two keeps them.
-    static func purge(_ ids: [UUID], on db: any Database) async throws {
-        for id in Set(ids) {
-            let live = try await Moment.find(id, on: db)
-            let published = try await PublicMoment.find(id, on: db)
-            guard live == nil || live!.expiresAt <= .now, published == nil else { continue }
-            try await MomentReaction.query(on: db).filter(\.$momentID == id).delete()
-            try await MomentComment.query(on: db).filter(\.$momentID == id).delete()
-        }
+    /// The owner deleted the memory: its conversation goes for good.
+    static func delete(_ id: UUID, ownerID: UUID, on db: any Database) async throws {
+        try await MomentReaction.query(on: db).filter(\.$momentID == id).filter(\.$owner.$id == ownerID).delete()
+        try await MomentComment.query(on: db).filter(\.$momentID == id).filter(\.$owner.$id == ownerID).delete()
     }
 }
 
@@ -94,6 +96,7 @@ struct CreateMomentSocial: AsyncMigration {
         try await database.schema(MomentReaction.schema)
             .id()
             .field("moment_id", .uuid, .required)
+            .field("owner_id", .uuid, .required, .references(User.schema, "id", onDelete: .cascade))
             .field("user_id", .uuid, .required, .references(User.schema, "id", onDelete: .cascade))
             .field("emoji", .string, .required)
             .field("created_at", .datetime)
@@ -102,6 +105,7 @@ struct CreateMomentSocial: AsyncMigration {
         try await database.schema(MomentComment.schema)
             .id()
             .field("moment_id", .uuid, .required)
+            .field("owner_id", .uuid, .required, .references(User.schema, "id", onDelete: .cascade))
             .field("author_id", .uuid, .required, .references(User.schema, "id", onDelete: .cascade))
             .field("text", .string, .required)
             .field("created_at", .datetime)

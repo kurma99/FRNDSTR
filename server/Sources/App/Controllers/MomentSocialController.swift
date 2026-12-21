@@ -4,7 +4,8 @@ import Vapor
 
 /// Reactions and comments on moments (M10.3). Whoever can see a moment can react and comment, and sees
 /// everyone else's: the sender and its unlocked recipients while it's live, the owner and their friends
-/// once it's public (after its 24 hours). The same ID covers both, so they come along when it goes public.
+/// once it's public (after its 24 hours). The same ID covers both, so they come along when it goes public,
+/// even if that's long after it expired (the conversation is kept, just not visible, in between).
 struct MomentSocialController: RouteCollection {
     func boot(routes: any RoutesBuilder) throws {
         let moment = routes.grouped(TokenAuthenticator(), User.guardMiddleware()).grouped("moments", ":momentID")
@@ -34,7 +35,7 @@ struct MomentSocialController: RouteCollection {
             existing.emoji = emoji
             try await existing.save(on: req.db)
         } else {
-            try await MomentReaction(momentID: momentID, userID: viewerID, emoji: emoji).create(on: req.db)
+            try await MomentReaction(momentID: momentID, ownerID: ownerID, userID: viewerID, emoji: emoji).create(on: req.db)
         }
         if existing?.emoji != emoji {
             try await Event.record(.reaction, for: [ownerID], actor: viewerID, ref: momentID, text: emoji,
@@ -95,7 +96,7 @@ struct MomentSocialController: RouteCollection {
         }
 
         let earlier = try await MomentComment.query(on: req.db).filter(\.$momentID == momentID).all().map(\.$author.id)
-        let comment = MomentComment(momentID: momentID, authorID: viewerID, text: text)
+        let comment = MomentComment(momentID: momentID, ownerID: ownerID, authorID: viewerID, text: text)
         try await comment.create(on: req.db)
         try await Event.record(.comment, for: [ownerID] + earlier, actor: viewerID, ref: momentID, text: text,
                                aboutMoment: true, on: req.db)
