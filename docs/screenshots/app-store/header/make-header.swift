@@ -1,4 +1,4 @@
-// Renders the App Store header (5244 × 2950) from the 6.3" screenshots:
+// Renders the App Store header (5244 × 2950) and search results asset (3840 × 2560) from the 6.3" screenshots:
 //   swift docs/screenshots/app-store/header/make-header.swift
 // Same brand gradient and wordmark font as the app (Theme.swift). Everything important stays in the
 // middle, since the App Store crops the header differently per device and orientation.
@@ -35,7 +35,15 @@ struct Phone: View {
     }
 }
 
+/// `size` in points (rendered at 3×). The search results asset is 3:2 and shown small, so it uses
+/// bigger phones and only the wordmark.
 struct Header: View {
+    var size = CGSize(width: 1748, height: 983.333)
+    var showsTagline = true
+    var phoneHeight: CGFloat = 840
+    var titleY: CGFloat = -330
+    var phonesY: CGFloat = 380
+
     var body: some View {
         ZStack {
             MeshGradient(
@@ -47,36 +55,49 @@ struct Header: View {
             VStack(spacing: 6) {
                 Text("Frndstr")
                     .font(.custom("SnellRoundhand-Black", size: 170))
-                Text("Daily moments with your friends, on your own server.")
-                    .font(.system(size: 40, weight: .semibold, design: .rounded))
-                    .opacity(0.85)
+                if showsTagline {
+                    Text("Daily moments with your friends, on your own server.")
+                        .font(.system(size: 40, weight: .semibold, design: .rounded))
+                        .opacity(0.85)
+                }
             }
             .foregroundStyle(ink)
-            .offset(y: -330)
+            .offset(y: titleY)
 
             // Three phones fanned out, running off the bottom edge.
+            let side = phoneHeight * 0.905
             ZStack {
-                Phone(image: screenshot("2-friends.png"), height: 760)
+                Phone(image: screenshot("2-friends.png"), height: side)
                     .rotationEffect(.degrees(-8))
-                    .offset(x: -360, y: 70)
-                Phone(image: screenshot("3-journal.png"), height: 760)
+                    .offset(x: -phoneHeight * 0.43, y: phoneHeight * 0.083)
+                Phone(image: screenshot("3-journal.png"), height: side)
                     .rotationEffect(.degrees(8))
-                    .offset(x: 360, y: 70)
-                Phone(image: screenshot("1-moments.png"), height: 840)
+                    .offset(x: phoneHeight * 0.43, y: phoneHeight * 0.083)
+                Phone(image: screenshot("1-moments.png"), height: phoneHeight)
             }
-            .offset(y: 380)
+            .offset(y: phonesY)
         }
-        .frame(width: 1748, height: 983.333)
+        .frame(width: size.width, height: size.height)
         .clipped()
     }
 }
 
-MainActor.assumeIsolated {
-    let renderer = ImageRenderer(content: Header())
-    renderer.scale = 3   // 1748 × 983.3 pt → 5244 × 2950 px
+@MainActor
+func render(_ view: some View, to name: String) {
+    let renderer = ImageRenderer(content: view)
+    renderer.scale = 3
     guard let cgImage = renderer.cgImage else { fatalError("rendering failed") }
     let rep = NSBitmapImageRep(cgImage: cgImage)
-    let out = root.appending(path: "header-5244x2950.png")
+    let out = root.appending(path: name)
     try! rep.representation(using: .png, properties: [:])!.write(to: out)
     print("\(rep.pixelsWide) × \(rep.pixelsHigh) → \(out.path)")
+}
+
+MainActor.assumeIsolated {
+    // 1748 × 983.3 pt → 5244 × 2950 px
+    render(Header(), to: "header-5244x2950.png")
+    // 1280 × 853.3 pt → 3840 × 2560 px
+    render(Header(size: CGSize(width: 1280, height: 853.333), showsTagline: false, phoneHeight: 900,
+                  titleY: -300, phonesY: 330),
+           to: "search-results-3840x2560.png")
 }
