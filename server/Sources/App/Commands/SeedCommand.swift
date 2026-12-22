@@ -3,7 +3,8 @@ import FrndstrAPI
 import Vapor
 
 /// `./App seed` fills an empty server with demo users, friendships, two weeks of posts, comments,
-/// reactions, streaks, live moments and public moments. All photos are plain colour gradients made with ffmpeg.
+/// reactions, streaks, live moments and public moments. All photos are plain colour gradients made with ffmpeg;
+/// composites (public moments, Memories) put the front photo in the top-left corner like the app does.
 /// Meant for `scripts/demo.sh`, never for a real family server: it refuses to run once accounts exist.
 struct SeedCommand: AsyncCommand {
     struct Signature: CommandSignature {
@@ -140,9 +141,10 @@ struct SeedCommand: AsyncCommand {
                                    layout: MomentLayout(), location: nil)
             let directory = MemoryBackup.directory(for: memory.id, ownerID: ids[0], in: app)
             try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
-            for (variant, size) in [("back", (1080, 1440)), ("front", (720, 960)), ("composite", (1080, 1440)), ("thumb", (270, 360))] {
-                try await images.gradient(width: size.0, height: size.1, to: "\(directory)/\(variant).jpg", random: &random)
-            }
+            try await images.gradient(width: 1080, height: 1440, to: "\(directory)/back.jpg", random: &random)
+            try await images.gradient(width: 720, height: 960, to: "\(directory)/front.jpg", random: &random)
+            try await images.composite(back: "\(directory)/back.jpg", front: "\(directory)/front.jpg",
+                                       to: "\(directory)/composite.jpg", thumbnail: "\(directory)/thumb.jpg")
             try await MemoryBackup(memory, ownerID: ids[0]).create(on: db)
             // Two of them are public, so Journal shows them as such.
             if [2, 3].contains(back) {
@@ -200,10 +202,28 @@ private struct GradientMaker {
                       random: inout SeededRandom) async throws {
         let directory = PublicMoment.directory(for: id, in: app)
         try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
-        try await gradient(width: 1080, height: 1440, to: "\(directory)/image.jpg", random: &random)
-        try await gradient(width: 270, height: 360, to: "\(directory)/thumb.jpg", random: &random)
+        // Like the app uploads it: the back photo with the front one in the corner.
+        let back = "\(directory)/back.tmp.jpg", front = "\(directory)/front.tmp.jpg"
+        try await gradient(width: 1080, height: 1440, to: back, random: &random)
+        try await gradient(width: 720, height: 960, to: front, random: &random)
+        try await composite(back: back, front: front, to: "\(directory)/image.jpg", thumbnail: "\(directory)/thumb.jpg")
+        try? FileManager.default.removeItem(atPath: back)
+        try? FileManager.default.removeItem(atPath: front)
         try await PublicMoment(id: id, ownerID: ownerID, caption: caption, takenAt: takenAt, location: location)
             .create(on: app.db)
+    }
+
+    /// The app's composite: `back` with `front` at 30 % width in the top-left corner, black-framed
+    /// (see `MomentComposer`), plus a 270 × 360 thumbnail.
+    func composite(back: String, front: String, to path: String, thumbnail: String) async throws {
+        let ffmpeg = app.appConfig.ffmpegPath
+        try await ProcessRunner.run(ffmpeg, [
+            "-y", "-v", "error", "-i", back, "-i", front,
+            "-filter_complex", "[1:v]scale=324:432,pad=336:444:6:6:black[f];[0:v][f]overlay=36:36",
+            "-frames:v", "1", "-q:v", "3", path,
+        ])
+        try await ProcessRunner.run(ffmpeg, ["-y", "-v", "error", "-i", path, "-vf", "scale=270:360",
+                                             "-frames:v", "1", "-q:v", "4", thumbnail])
     }
 
     func avatar(for user: User, random: inout SeededRandom) async throws {
