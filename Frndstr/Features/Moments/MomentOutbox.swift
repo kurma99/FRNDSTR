@@ -108,6 +108,12 @@ final class MomentOutbox {
         entries = store?.all() ?? []
     }
 
+    /// The account was deleted: its waiting moments go too.
+    func removeAll(for userID: UUID) {
+        try? FileManager.default.removeItem(at: OutboxStore.forUser(userID).root)
+        if self.userID == userID { entries = [] }
+    }
+
     /// Gives up on a moment the server refused. It stays in Memories.
     func discard(_ id: UUID) {
         store?.remove(id)

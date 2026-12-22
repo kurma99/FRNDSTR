@@ -30,8 +30,10 @@ struct InboxController: RouteCollection {
             .sort(\.$createdAt, .ascending)
             .limit(100)
             .all()
+        // Nothing from people the user blocked or was blocked by (M11.2). The cursor still moves past them.
+        let hidden = try await Block.hiddenIDs(for: userID, on: req.db)
         let cursor = events.last?.createdAt.map { String($0.timeIntervalSince1970) } ?? String(since)
-        return InboxPage(events: try events.compactMap { try $0.toDTO() }, cursor: cursor)
+        return InboxPage(events: try events.filter { $0.$actor.id.map(hidden.contains) != true }.compactMap { try $0.toDTO() }, cursor: cursor)
     }
 
     // MARK: Moment time

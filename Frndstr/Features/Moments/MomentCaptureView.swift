@@ -35,6 +35,8 @@ struct MomentCaptureView: View {
     @State private var isCapturing = false
     @State private var errorMessage: String?
     @State private var pickerItems: [PhotosPickerItem] = []
+    /// Where the last tap-to-focus was, for the focus square; cleared after a moment.
+    @State private var focusPoint: CGPoint?
 
     var body: some View {
         ZStack {
@@ -87,6 +89,9 @@ struct MomentCaptureView: View {
             CameraPreview(view: backPreview)
                 .aspectRatio(3 / 4, contentMode: .fit)
                 .clipShape(.rect(cornerRadius: 28))
+                // Tap to focus (and meter) there, like the Camera app. The small selfie photo isn't affected.
+                .onTapGesture(coordinateSpace: .local) { location in focus(at: location) }
+                .overlay { focusSquare }
                 .overlay(alignment: .topLeading) {
                     if mode == .multiCam {
                         CameraPreview(view: frontPreview)
@@ -113,6 +118,28 @@ struct MomentCaptureView: View {
             .accessibilityIdentifier("shutterButton")
 
             Spacer(minLength: 0)
+        }
+    }
+
+    @ViewBuilder
+    private var focusSquare: some View {
+        if let focusPoint {
+            RoundedRectangle(cornerRadius: 4)
+                .strokeBorder(Theme.primary, lineWidth: 2)
+                .frame(width: 72, height: 72)
+                .position(focusPoint)
+                .allowsHitTesting(false)
+                .transition(.scale(scale: 1.4).combined(with: .opacity))
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func focus(at location: CGPoint) {
+        camera.focus(at: backPreview.previewLayer.captureDevicePointConverted(fromLayerPoint: location))
+        withAnimation(.snappy) { focusPoint = location }
+        Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            withAnimation(.easeOut) { if focusPoint == location { focusPoint = nil } }
         }
     }
 

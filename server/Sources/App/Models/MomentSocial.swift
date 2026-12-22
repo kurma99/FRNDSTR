@@ -62,8 +62,12 @@ enum MomentSocialStore {
     /// Reactions and comment counts for many moments in two queries, keyed by moment ID.
     static func summaries(for ids: [UUID], viewerID: UUID, on db: any Database) async throws -> [UUID: MomentSocial] {
         guard !ids.isEmpty else { return [:] }
-        let reactions = try await MomentReaction.query(on: db).filter(\.$momentID ~~ ids).all()
-        let comments = try await MomentComment.query(on: db).filter(\.$momentID ~~ ids).all()
+        // Leaves out people the viewer blocked or was blocked by (M11.2).
+        let hidden = Array(try await Block.hiddenIDs(for: viewerID, on: db))
+        let reactions = try await MomentReaction.query(on: db)
+            .filter(\.$momentID ~~ ids).filter(\.$user.$id !~ hidden).all()
+        let comments = try await MomentComment.query(on: db)
+            .filter(\.$momentID ~~ ids).filter(\.$author.$id !~ hidden).all()
         let reactionsByMoment = Dictionary(grouping: reactions, by: \.momentID)
         let commentCounts = Dictionary(grouping: comments, by: \.momentID).mapValues(\.count)
         return Dictionary(uniqueKeysWithValues: ids.map { id in

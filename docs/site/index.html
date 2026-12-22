@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frndstr – Support</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><a href="./">Support</a><a href="privacy.html">Privacy</a><a href="https://github.com/kurma99/FRNDSTR">GitHub</a></nav>
+<h1>Frndstr</h1>
+<p class="tagline">Daily moments with your friends, on a server you run yourself.</p>
+
+<p>Once a day everyone gets the same moment time. Take a photo with the front and back camera at once and
+send it to your friends; it's gone after 24 hours. Friends' moments from today stay locked until you've
+shared yours. Keep a moment public and your friends see it in the Friends feed. Your own moments stay on
+your iPhone as a Journal.</p>
+
+<h2>Getting started</h2>
+<p>Frndstr talks only to a Frndstr server that you or a friend runs, for example on a NAS, a Raspberry Pi
+or an old laptop. Setting one up takes one <code>docker compose up</code>; see the
+<a href="https://github.com/kurma99/FRNDSTR#server">instructions on GitHub</a>. Whoever runs it creates
+invite codes for everyone else.</p>
+<p>No server yet? Tap <strong>Try the demo</strong> on the first screen to try the whole app with sample
+friends. The demo runs entirely on your iPhone.</p>
+
+<h2>Questions</h2>
+<p><strong>I forgot my password.</strong> Ask whoever runs your server; they can set a new one in the admin dashboard.</p>
+<p><strong>How do I delete my account?</strong> Settings › Delete account. It removes your account and
+everything you shared from the server. Your Journal on the iPhone goes with it.</p>
+<p><strong>Someone is bothering me.</strong> Tap ··· on their moment or long-press their comment or name
+to report or block them. Blocking ends the friendship and hides you from each other. Reports go to the
+admins of your server. Settings › Blocked people lets you unblock.</p>
+<p><strong>The app says "Please update Frndstr".</strong> Your server is newer than the app. Update the
+app from the App Store.</p>
+<p><strong>The app says "Your server needs an update".</strong> Ask whoever runs the server to update it
+(<code>docker compose pull &amp;&amp; docker compose up -d</code>).</p>
+
+<h2>Contact</h2>
+<p>Open an issue on <a href="https://github.com/kurma99/FRNDSTR/issues">GitHub</a>. For problems with
+someone's content on your server, contact that server's admin.</p>
+
+<footer>Frndstr is open source under the MIT license.</footer>
+</body>
+</html>

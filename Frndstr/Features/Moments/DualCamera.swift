@@ -36,6 +36,12 @@ nonisolated final class DualCamera: NSObject, @unchecked Sendable {
     private var frontInput: AVCaptureDeviceInput?
     /// Keeps capture delegates alive until they finish.
     private var inFlight: [PhotoDelegate] = []
+    /// Watches the back camera after a tap-to-focus, to go back to continuous focus when the scene changes.
+    private var subjectAreaObserver: (any NSObjectProtocol)?
+
+    deinit {
+        if let subjectAreaObserver { NotificationCenter.default.removeObserver(subjectAreaObserver) }
+    }
 
     // MARK: Setup
 
@@ -160,6 +166,61 @@ nonisolated final class DualCamera: NSObject, @unchecked Sendable {
 
     func stop() {
         queue.async { self.session?.stopRunning() }
+    }
+
+    // MARK: Focus
+
+    /// Tap to focus: focuses and meters the back camera on `devicePoint` (0…1 in the sensor's
+    /// coordinates, see `AVCaptureVideoPreviewLayer.captureDevicePointConverted`). Like the Camera
+    /// app, it goes back to continuous auto focus once the scene clearly changes (the phone moves).
+    func focus(at devicePoint: CGPoint) {
+        queue.async { [weak self] in
+            guard let self, let device = self.backInput?.device else { return }
+            self.lockedForConfiguration(device) {
+                if device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.autoFocus) {
+                    device.focusPointOfInterest = devicePoint
+                    device.focusMode = .autoFocus
+                }
+                if device.isExposurePointOfInterestSupported, device.isExposureModeSupported(.autoExpose) {
+                    device.exposurePointOfInterest = devicePoint
+                    device.exposureMode = .autoExpose
+                }
+                device.isSubjectAreaChangeMonitoringEnabled = true
+            }
+            if self.subjectAreaObserver == nil {
+                self.subjectAreaObserver = NotificationCenter.default.addObserver(
+                    forName: AVCaptureDevice.subjectAreaDidChangeNotification, object: device, queue: nil
+                ) { [weak self] _ in
+                    self?.queue.async { self?.resetFocus(device) }
+                }
+            }
+        }
+    }
+
+    /// Back to the default: continuous focus and exposure on the center.
+    private func resetFocus(_ device: AVCaptureDevice) {
+        lockedForConfiguration(device) {
+            let center = CGPoint(x: 0.5, y: 0.5)
+            if device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.continuousAutoFocus) {
+                device.focusPointOfInterest = center
+                device.focusMode = .continuousAutoFocus
+            }
+            if device.isExposurePointOfInterestSupported, device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposurePointOfInterest = center
+                device.exposureMode = .continuousAutoExposure
+            }
+            device.isSubjectAreaChangeMonitoringEnabled = false
+        }
+    }
+
+    private func lockedForConfiguration(_ device: AVCaptureDevice, _ change: () -> Void) {
+        do {
+            try device.lockForConfiguration()
+            change()
+            device.unlockForConfiguration()
+        } catch {
+            // Another app holds the camera configuration; focusing is best effort.
+        }
     }
 
     /// Takes the back and front photo. In sequential mode the preview briefly shows the front camera.

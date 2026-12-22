@@ -77,6 +77,21 @@ struct ConnectServerView: View {
                 .accessibilityHint("Turn on if your server is published through a Cloudflare Tunnel protected by Cloudflare Access.")
                 .accessibilityIdentifier("cfAccessToggle")
 
+                // No server yet? The whole app with sample friends, on this iPhone only (M11.3).
+                Button {
+                    app.startDemo()
+                } label: {
+                    Label("Try the demo", systemImage: "sparkles")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 30)
+                }
+                .buttonStyle(.glass)
+                .controlSize(.large)
+                .foregroundStyle(Theme.ink)
+                .accessibilityHint("Explore Frndstr with sample friends and moments. Nothing leaves this iPhone.")
+                .accessibilityIdentifier("tryDemoButton")
+
                 if let errorMessage {
                     Text(errorMessage)
                         .font(.callout.weight(.medium))

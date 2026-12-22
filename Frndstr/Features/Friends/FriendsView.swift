@@ -6,6 +6,8 @@ struct FriendsView: View {
     let model: FriendsModel
 
     @Environment(AppModel.self) private var app
+    @State private var reporting: ReportSubject?
+    @State private var blocking: UserDTO?
 
     var body: some View {
         let others = model.others(excluding: app.currentUser?.id)
@@ -24,6 +26,7 @@ struct FriendsView: View {
                                     .buttonBorderShape(.circle)
                             }
                         }
+                        .contextMenu { safetyItems(for: user) }
                     }
                 }
             }
@@ -42,6 +45,7 @@ struct FriendsView: View {
                             Button("Remove friend", systemImage: "person.badge.minus", role: .destructive) {
                                 Task { await model.remove(user, using: app) }
                             }
+                            SafetyMenuItems(subject: .user(user), person: user, reporting: $reporting, blocking: $blocking)
                         } label: {
                             Label("Friends", systemImage: "checkmark")
                                 .font(.subheadline.weight(.medium))
@@ -59,6 +63,7 @@ struct FriendsView: View {
                                 .buttonStyle(.glass)
                                 .accessibilityHint("Cancels the request")
                         }
+                        .contextMenu { safetyItems(for: user) }
                     }
                 }
             }
@@ -74,6 +79,7 @@ struct FriendsView: View {
                                 .primaryButtonStyle()
                                 .accessibilityIdentifier("add-\(user.username)")
                         }
+                        .contextMenu { safetyItems(for: user) }
                     }
                 }
             }
@@ -82,7 +88,8 @@ struct FriendsView: View {
             if !model.hasLoaded { ProgressView() }
         }
         .refreshable { await model.refresh(using: app) }
-        .task { await model.refresh(using: app) }
+        .task(id: app.blocksRevision) { await model.refresh(using: app) }
+        .safetyDialogs(reporting: $reporting, blocking: $blocking)
         .navigationTitle("Friends")
         .alert("Something went wrong", isPresented: Binding(
             get: { model.errorMessage != nil }, set: { if !$0 { model.errorMessage = nil } }
@@ -91,6 +98,13 @@ struct FriendsView: View {
         } message: {
             Text(model.errorMessage ?? "")
         }
+    }
+}
+
+extension FriendsView {
+    /// Long press on anyone: report or block them (M11.2).
+    private func safetyItems(for user: UserDTO) -> some View {
+        SafetyMenuItems(subject: .user(user), person: user, reporting: $reporting, blocking: $blocking)
     }
 }
 

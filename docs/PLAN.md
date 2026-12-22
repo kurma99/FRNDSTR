@@ -317,6 +317,19 @@ Only matters at the extra-large accessibility text sizes (AX3+); normal sizes we
 - [x] Wording: "family" → "friends" everywhere people read it (app, notifications, dashboard, invite command). It's Frndstr, not fmly
 - Found on the way: the own-card "…" `Menu` crashes **Xcode previews** (AttributeGraph, iOS 27 simulator); previews now hide it (`XCODE_RUNNING_FOR_PREVIEWS`), the app keeps it (UI test covers it)
 
+**M10.7 — Camera: tap to focus (2026-12-22)**
+- [x] Tap the big photo to focus and meter there (yellow square), like the Camera app; back to continuous focus when the scene changes (`DualCamera.focus(at:)`, subject-area monitoring). The selfie inset isn't affected
+- [ ] Check on a real iPhone (the Simulator has no camera): focus square appears where tapped, the photo is sharp there, moving the phone goes back to auto focus
+
+### M11 — App Store (2026-12-22)
+What App Review needs before Frndstr can go on the App Store. The user chose a **built-in demo mode** over a public demo server.
+- [x] **Delete account in the app** (guideline 5.1.1(v)): Settings › Delete account, with the password; server `DELETE /api/me` removes the person and everything they own (like the dashboard's delete). The last admin can't delete themselves without making someone else admin first
+- [x] **Report & block** (guideline 1.2): report a moment, a comment or a person; block a person (unfriends, stops requests both ways, hides their comments and reactions from you). Reports show up in the admin dashboard; Settings lists blocked people to unblock. Done 2026-12-22: blocking also hides it the other way round, drops each other's live moments and notifications and leaves them out of "More people"; reports keep a copy of the text, and the dashboard can delete the comment or remove the moment
+- [x] **Demo mode**: "Try the demo" on the connect screen runs the whole app against sample data inside the app (no server, nothing on the internet); for App Review and for people curious before they set up a server. Done 2026-12-22: `DemoServer` answers every API call `APIClient` and `ImagePipeline` would send to `https://demo.frndstr.invalid`; sample friends, locked and unlocked live moments, a Friends feed with conversations, eight Journal days; drawn photos (no assets). Sending, comments, reactions, friends, block and report all work and last until the app quits; "Leave the demo" in Settings wipes it. `-uiTestBuiltInDemo` starts in it (store screenshots)
+- [x] **Privacy policy & support page** (GitHub Pages in `docs/site/`): the developer collects nothing; everything lives on the user's own server
+- [x] **Store listing**: screenshots in the required sizes from demo mode, description, keywords, review notes (demo mode, why plain HTTP is allowed, who moderates)
+- [ ] Build 10 to App Store Connect; user fills in App Privacy, age rating, pricing and submits
+
 **M10c — Cleanup**
 - [x] App (2026-12-21, build 8): Feed, Compose, Profile, the video player, post endpoints in `APIClient`, "Share as a post", the post-only "Saving to Photos" settings and the "New family posts" notification setting are gone. Post notifications from older servers are skipped; an old notification tap opens Moments. `SocialTarget` is moments-only
 - [x] **Tapping a person** (a friend's name on a moment, a friend in the friends list) switches to the **Friends tab with them selected** (user's choice); `AppModel.friendsFilterRequest`, `PersonLink`

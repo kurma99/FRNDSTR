@@ -176,6 +176,140 @@ final class FrndstrUITests: XCTestCase {
         }
     }
 
+    // MARK: Account (M11)
+
+    /// Settings › Delete account asks for the password; a wrong one keeps the account and says why.
+    @MainActor
+    func testDeleteAccountNeedsThePassword() throws {
+        let app = launch(.settings)
+        let delete = app.buttons["deleteAccountButton"]
+        for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        let password = app.secureTextFields["deleteAccountPassword"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.tap()
+        password.typeText("not-the-password")
+        app.buttons["confirmDeleteAccountButton"].tap()
+        XCTAssertTrue(app.staticTexts["That's not your password."].waitForExistence(timeout: 10))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Settings"].exists, "still signed in")
+    }
+
+    // MARK: Demo mode (M11.3)
+
+    /// "Try the demo" on the connect screen: sample friends, moments, the Friends feed and Journal, with
+    /// no server at all; commenting works; leaving goes back to the connect screen.
+    @MainActor
+    func testTryTheBuiltInDemo() throws {
+        let app = XCUIApplication(bundleIdentifier: Self.bundleID)
+        app.launchArguments = ["-uiTestSignedOut"]
+        app.launch()
+        let tryDemo = app.buttons["tryDemoButton"]
+        XCTAssertTrue(tryDemo.waitForExistence(timeout: 20))
+        tryDemo.tap()
+
+        // Moments: friends' moments, today's still locked.
+        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["momentSenderLink"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["lockedMoment"].firstMatch.exists)
+
+        // Friends: public moments with conversations; add a comment to one.
+        app.tabBars.buttons["Friends"].tap()
+        let cards = publicMomentCards(in: app)
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10))
+        let card = try XCTUnwrap(cards.allElementsBoundByIndex.first { !$0.staticTexts.firstMatch.label.hasPrefix("You,") })
+        card.buttons["momentCommentsButton"].tap()
+        let field = app.textFields["commentField"].exists ? app.textFields["commentField"] : app.textViews["commentField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Hello from the demo")
+        app.buttons["sendCommentButton"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Hello from the demo'")).firstMatch
+            .waitForExistence(timeout: 10))
+        app.buttons["Done"].firstMatch.tap()
+
+        // Journal: the sample memories come "back from the backup".
+        app.tabBars.buttons["Journal"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "memoryDay").firstMatch.waitForExistence(timeout: 20))
+
+        // Leaving the demo goes back to the start.
+        app.tabBars.buttons["Settings"].tap()
+        let leave = app.buttons["logoutButton"]
+        for _ in 0..<6 where !leave.isHittable { app.swipeUp() }
+        leave.tap()
+        app.buttons["Leave the demo"].firstMatch.tap()
+        XCTAssertTrue(tryDemo.waitForExistence(timeout: 10))
+    }
+
+    // MARK: Report & block (M11.2)
+
+    /// A friend's public moment can be reported from its "…" menu.
+    @MainActor
+    func testReportAFriendsPublicMoment() throws {
+        let app = launch(.friends)
+        let cards = publicMomentCards(in: app)
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 20))
+        let card = try XCTUnwrap(cards.allElementsBoundByIndex.first { !$0.staticTexts.firstMatch.label.hasPrefix("You,") },
+                                 "no friend's public moment in the demo feed")
+        card.buttons["publicMomentMenu"].tap()
+        let report = app.buttons["Report…"]
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        report.tap()
+        let spam = app.buttons["Spam"]
+        XCTAssertTrue(spam.waitForExistence(timeout: 5))
+        spam.tap()
+        XCTAssertTrue(app.staticTexts["Thanks for reporting"].waitForExistence(timeout: 10))
+        app.buttons["OK"].tap()
+    }
+
+    /// Blocking Emil (who asked to be friends) drops his request; Settings › Blocked people unblocks him.
+    /// Emil sends his request again at the end, so the demo data stays as it was.
+    @MainActor
+    func testBlockAndUnblockSomeone() async throws {
+        let app = launch(.friends)
+        app.buttons["addFriendsButton"].tap()
+        let accept = app.buttons["accept-emil"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 15), "Emil's request is missing (demo.sh --reset)")
+        addTeardownBlock { try? await Self.requestFriendship(from: "emil", to: "demo") }
+
+        app.staticTexts["Emil"].firstMatch.press(forDuration: 1)
+        app.buttons["Block Emil"].tap()
+        let confirm = app.buttons["Block"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(accept.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["add-emil"].exists, "blocked people aren't offered to add")
+
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["blockedPeopleLink"].tap()
+        let unblock = app.buttons["unblock-emil"]
+        XCTAssertTrue(unblock.waitForExistence(timeout: 10))
+        unblock.tap()
+        XCTAssertTrue(unblock.waitForNonExistence(timeout: 10))
+    }
+
+    /// Signs in as `username` over the API (all demo accounts use "demodemo") and sends `other` a friend request.
+    private static func requestFriendship(from username: String, to other: String) async throws {
+        let base = URL(string: "http://localhost:8090/api")!
+        func request(_ path: String, method: String = "GET", token: String? = nil, json: [String: String]? = nil) async throws -> Data {
+            var request = URLRequest(url: base.appending(path: path))
+            request.httpMethod = method
+            request.setValue("99999", forHTTPHeaderField: "Frndstr-Build")
+            if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+            if let json {
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = try JSONSerialization.data(withJSONObject: json)
+            }
+            return try await URLSession.shared.data(for: request).0
+        }
+        let login = try JSONSerialization.jsonObject(
+            with: try await request("auth/login", method: "POST", json: ["username": username, "password": "demodemo"])) as? [String: Any]
+        let token = try XCTUnwrap(login?["token"] as? String)
+        let users = try JSONSerialization.jsonObject(with: try await request("users", token: token)) as? [[String: Any]]
+        let id = try XCTUnwrap(users?.first { $0["username"] as? String == other }?["id"] as? String)
+        _ = try await request("friends/\(id)", method: "POST", token: token)
+    }
+
     // MARK: Journal
 
     @MainActor

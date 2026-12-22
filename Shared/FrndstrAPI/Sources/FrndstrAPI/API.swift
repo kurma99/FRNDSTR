@@ -28,6 +28,10 @@ public enum API {
         public static let feed = "/api/feed"
         public static let publicMoments = "/api/public-moments"
         public static let memories = "/api/memories"
+        /// People you blocked (M11.2): `GET` lists them, `POST`/`DELETE` `block(_:)` blocks and unblocks.
+        public static let blocks = "/api/blocks"
+        /// `POST` a `ReportRequest`; the admins see it in the dashboard.
+        public static let reports = "/api/reports"
 
         public static func post(_ id: UUID) -> String { "\(posts)/\(id.uuidString)" }
         public static func reaction(_ postID: UUID) -> String { "\(post(postID))/reaction" }
@@ -37,6 +41,7 @@ public enum API {
         public static func user(_ id: UUID) -> String { "\(users)/\(id.uuidString)" }
         public static func friend(_ userID: UUID) -> String { "\(friends)/\(userID.uuidString)" }
         public static func moment(_ id: UUID) -> String { "\(moments)/\(id.uuidString)" }
+        public static func block(_ userID: UUID) -> String { "\(blocks)/\(userID.uuidString)" }
         // Reactions and comments on a moment (M10.3). The same ID covers the live moment and, once it's
         // public, the public moment, so they come along when a moment goes public.
         public static func momentReaction(_ id: UUID) -> String { "\(moment(id))/reaction" }
@@ -113,6 +118,7 @@ public enum API {
         public static let maxVideoSeconds: Double = 180
         public static let maxCaptionLength = 2_200
         public static let maxCommentLength = 1_000
+        public static let maxReportReasonLength = 500
         public static let maxAvatarBytes = 5 * 1024 * 1024
     }
 
@@ -132,7 +138,7 @@ public enum API {
     /// **Release step:** set it to the new build number together with `CURRENT_PROJECT_VERSION`, and
     /// only update the server once that build is available in TestFlight. An app test checks that the
     /// app's own build is at least this.
-    public static let minimumAppBuild = 9
+    public static let minimumAppBuild = 10
 
     public static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()

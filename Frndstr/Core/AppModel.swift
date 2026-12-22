@@ -30,6 +30,13 @@ final class AppModel {
         friendsFilterRequest = userID
     }
 
+    /// Goes up when someone is blocked or unblocked (M11.2); the feeds and friends lists reload.
+    private(set) var blocksRevision = 0
+
+    func didChangeBlocks() {
+        blocksRevision += 1
+    }
+
     /// Why the app can't be used with this server right now (M10.1); `ContentView` then shows only
     /// `UpdateRequiredView`, never half-loaded screens.
     enum Blocker: Equatable {
@@ -128,6 +135,35 @@ final class AppModel {
         await refreshCurrentUser()   // a 426 here puts the update screen right back
     }
 
+    // MARK: Demo (M11.3)
+
+    /// Signed in to the demo built into the app (`DemoServer`) rather than a real server.
+    var isDemo: Bool { DemoServer.handles(serverURL) }
+
+    /// "Try the demo": the whole app against sample data on this iPhone. Kept across launches until
+    /// the person logs out, which ends the demo and goes back to the connect screen.
+    func startDemo() {
+        let demo = DemoServer.shared
+        demo.reset()
+        serverURL = DemoServer.baseURL
+        cloudflareAccess = nil
+        CloudflareAccess.save(nil)
+        instanceName = DemoServer.instanceName
+        defaults.set(DemoServer.baseURL, forKey: Keys.serverURL)
+        defaults.set(DemoServer.instanceName, forKey: Keys.instanceName)
+        apply(AuthResponse(token: DemoServer.token, user: demo.me))
+    }
+
+    /// Leaves no trace of the demo: its Journal and waiting moments on this iPhone go too.
+    private func endDemo() {
+        if let userID = currentUser?.id {
+            try? FileManager.default.removeItem(at: MomentArchive.forUser(userID).root)
+            MomentOutbox.shared.removeAll(for: userID)
+        }
+        DemoServer.shared.reset()
+        disconnectServer()
+    }
+
     func disconnectServer() {
         clearSession()
         serverURL = nil
@@ -152,6 +188,19 @@ final class AppModel {
     func logout() async {
         try? await client?.logout()
         Notifier.shared.removeAll()
+        if isDemo { return endDemo() }
+        clearSession()
+    }
+
+    /// Deletes the account on the server, then everything of it on this iPhone (Journal, waiting moments)
+    /// and signs out. Throws (and keeps everything) if the server refuses, e.g. a wrong password.
+    func deleteAccount(password: String) async throws {
+        guard let client, let userID = currentUser?.id else { return }
+        try await client.deleteAccount(password: password)
+        try? FileManager.default.removeItem(at: MomentArchive.forUser(userID).root)
+        MomentOutbox.shared.removeAll(for: userID)
+        Notifier.shared.removeAll()
+        if isDemo { return endDemo() }
         clearSession()
     }
 

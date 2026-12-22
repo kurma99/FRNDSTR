@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage(MemoryBackup.enabledKey) private var backUpMemories = true
     @State private var confirmLogout = false
     @State private var showEditProfile = false
+    @State private var showDeleteAccount = false
 
     var body: some View {
         Form {
@@ -50,6 +51,12 @@ struct SettingsView: View {
                     Label("Notifications", systemImage: "bell.badge")
                 }
                 .accessibilityIdentifier("notificationSettingsLink")
+                NavigationLink {
+                    BlockedPeopleView()
+                } label: {
+                    Label("Blocked people", systemImage: "hand.raised")
+                }
+                .accessibilityIdentifier("blockedPeopleLink")
             }
 
             Section {
@@ -97,7 +104,9 @@ struct SettingsView: View {
 
             Section("Server") {
                 LabeledContent("Name", value: app.instanceName)
-                if let url = app.serverURL {
+                if app.isDemo {
+                    LabeledContent("Address", value: String(localized: "Demo, on this iPhone"))
+                } else if let url = app.serverURL {
                     LabeledContent("Address", value: ServerAddress.displayString(for: url))
                 }
                 if let user = app.currentUser {
@@ -106,16 +115,27 @@ struct SettingsView: View {
             }
 
             Section {
-                Button("Log out", role: .destructive) { confirmLogout = true }
+                Button("Delete account…", role: .destructive) { showDeleteAccount = true }
+                    .accessibilityIdentifier("deleteAccountButton")
+            } footer: {
+                Text("Removes your account and everything you shared from \(app.instanceName).")
+            }
+
+            Section {
+                Button(app.isDemo ? "Leave the demo" : "Log out", role: .destructive) { confirmLogout = true }
                     .accessibilityIdentifier("logoutButton")
-                    .confirmationDialog("Log out of Frndstr?", isPresented: $confirmLogout, titleVisibility: .visible) {
-                        Button("Log out", role: .destructive) { Task { await app.logout() } }
+                    .confirmationDialog(app.isDemo ? "Leave the demo?" : "Log out of Frndstr?", isPresented: $confirmLogout,
+                                        titleVisibility: .visible) {
+                        Button(app.isDemo ? "Leave the demo" : "Log out", role: .destructive) { Task { await app.logout() } }
                     }
             }
         }
         .navigationTitle("Settings")
         .sheet(isPresented: $showEditProfile) {
             EditProfileView()
+        }
+        .sheet(isPresented: $showDeleteAccount) {
+            DeleteAccountView()
         }
     }
 }

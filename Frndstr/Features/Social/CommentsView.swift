@@ -14,6 +14,8 @@ struct CommentsView: View {
     @State private var text = ""
     @State private var isSending = false
     @State private var errorMessage: String?
+    @State private var reporting: ReportSubject?
+    @State private var blocking: UserDTO?
     @FocusState private var composerFocused: Bool
 
     var body: some View {
@@ -34,6 +36,8 @@ struct CommentsView: View {
                             if canDelete(comment) {
                                 Button("Delete", systemImage: "trash", role: .destructive) { delete(comment) }
                             }
+                            SafetyMenuItems(subject: .comment(comment, on: target.id), person: comment.author,
+                                            reporting: $reporting, blocking: $blocking)
                         }
                 }
             }
@@ -55,6 +59,9 @@ struct CommentsView: View {
                 }
             }
             .task { await load() }
+            // Blocking hides their comments; reload to show that.
+            .onChange(of: app.blocksRevision) { Task { await load() } }
+            .safetyDialogs(reporting: $reporting, blocking: $blocking)
             .alert("Something went wrong", isPresented: Binding(
                 get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
             )) {

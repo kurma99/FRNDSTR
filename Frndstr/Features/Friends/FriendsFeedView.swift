@@ -46,7 +46,9 @@ struct FriendsFeedView: View {
             }
             .task { await friends.refresh(using: app) }
             // Also reloads after signing in again, so an error from the old session doesn't stick.
-            .task(id: FeedRequest(user: filter, token: app.token)) { await feedModel.show(user: filter, using: app) }
+            .task(id: FeedRequest(user: filter, token: app.token, blocks: app.blocksRevision)) {
+                await feedModel.show(user: filter, using: app)
+            }
             .frndstrDestinations()
         }
         // Someone tapped a person (a moment card, the friends list): show theirs.
@@ -56,12 +58,18 @@ struct FriendsFeedView: View {
             path = NavigationPath()
             app.friendsFilterRequest = nil
         }
+        // Blocked someone: they're no longer a friend, so start over with everyone.
+        .onChange(of: app.blocksRevision) {
+            filter = nil
+            Task { await friends.refresh(using: app) }
+        }
     }
 
     /// What the feed shows, and for which session.
     private struct FeedRequest: Equatable {
         let user: UUID?
         let token: String?
+        let blocks: Int
     }
 
     // MARK: Feed
@@ -214,6 +222,8 @@ struct PublicMomentCard: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var errorMessage: String?
+    @State private var reporting: ReportSubject?
+    @State private var blocking: UserDTO?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -245,6 +255,7 @@ struct PublicMomentCard: View {
             Text(errorMessage ?? "")
         }
         // One container per card, so UI tests can count cards and find the menu inside one.
+        .safetyDialogs(reporting: $reporting, blocking: $blocking)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("publicMomentCard")
     }
@@ -257,16 +268,21 @@ struct PublicMomentCard: View {
             }
             .accessibilityElement(children: .combine)
             Spacer()
-            if isOwn && showsMenu {
+            if showsMenu {
                 moreMenu
             }
         }
     }
 
-    /// Your own cards: "Make private".
+    /// Your own cards: "Make private". Others': report or block (M11.2).
     private var moreMenu: some View {
         Menu {
-            PublicToggleButton(isPublic: true, action: makePrivate)
+            if isOwn {
+                PublicToggleButton(isPublic: true, action: makePrivate)
+            } else {
+                SafetyMenuItems(subject: .moment(moment.id, by: moment.owner), person: moment.owner,
+                                reporting: $reporting, blocking: $blocking)
+            }
         } label: {
             Label("More", systemImage: "ellipsis")
                 .labelStyle(.iconOnly)

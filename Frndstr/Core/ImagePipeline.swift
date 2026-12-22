@@ -34,7 +34,9 @@ final class ImagePipeline {
 
         let session = session
         let task = Task {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = DemoServer.handles(request.url)
+                ? await DemoServer.shared.respond(to: request, body: nil)
+                : try await session.data(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
             return try await Self.decode(data)
         }

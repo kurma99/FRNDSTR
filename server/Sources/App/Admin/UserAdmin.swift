@@ -49,6 +49,11 @@ enum UserAdmin {
             }
             try await Reaction.query(on: db).filter(\.$user.$id == userID).delete()
             try await Comment.query(on: db).filter(\.$author.$id == userID).delete()
+            // Reactions and comments on moments: theirs anywhere, and everyone's on their moments.
+            try await MomentReaction.query(on: db)
+                .group(.or) { $0.filter(\.$user.$id == userID).filter(\.$owner.$id == userID) }.delete()
+            try await MomentComment.query(on: db)
+                .group(.or) { $0.filter(\.$author.$id == userID).filter(\.$owner.$id == userID) }.delete()
             try await PostMedia.query(on: db).filter(\.$owner.$id == userID).delete()
             try await Post.query(on: db).filter(\.$author.$id == userID).delete()
             if !momentIDs.isEmpty {
@@ -64,6 +69,10 @@ enum UserAdmin {
             try await Friendship.query(on: db)
                 .group(.or) { $0.filter(\.$requester.$id == userID).filter(\.$addressee.$id == userID) }
                 .delete()
+            try await Block.query(on: db)
+                .group(.or) { $0.filter(\.$blocker.$id == userID).filter(\.$blocked.$id == userID) }
+                .delete()
+            try await Report.query(on: db).filter(\.$reporter.$id == userID).delete()
             try await Event.query(on: db).filter(\.$user.$id == userID).delete()
             try await Event.query(on: db).filter(\.$actor.$id == userID).delete()
             try await UserToken.query(on: db).filter(\.$user.$id == userID).delete()

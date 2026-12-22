@@ -39,6 +39,9 @@ struct FriendController: RouteCollection {
     func request(req: Request) async throws -> ProfileDTO {
         let viewerID = try req.auth.require(User.self).requireID()
         let (otherID, other) = try await target(req, viewerID: viewerID)
+        guard try await !Block.exists(between: viewerID, otherID, on: req.db) else {
+            throw Abort(.forbidden, reason: "You can't add this person.")
+        }
 
         if let row = try await Friendship.between(viewerID, otherID, on: req.db) {
             if row.status == .pending, row.$addressee.id == viewerID {

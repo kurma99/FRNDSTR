@@ -31,3 +31,4 @@ extension PublicMomentDTO: @retroactive Content {}
 extension PublicFeedPage: @retroactive Content {}
 extension MomentSocial: @retroactive Content {}
 extension MemoryDTO: @retroactive Content {}
+extension ReportRequest: @retroactive Content {}

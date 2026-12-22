@@ -125,6 +125,11 @@ struct APIClient {
         try await send("GET", API.Path.users)
     }
 
+    /// Deletes the account and everything it owns on the server.
+    func deleteAccount(password: String) async throws {
+        let _: Empty = try await send("DELETE", API.Path.me, body: DeleteAccountRequest(password: password))
+    }
+
     func updateProfile(displayName: String) async throws -> UserDTO {
         try await send("PATCH", API.Path.me, body: UpdateProfileRequest(displayName: displayName))
     }
@@ -132,7 +137,7 @@ struct APIClient {
     func uploadAvatar(jpeg: Data) async throws -> UserDTO {
         var request = makeRequest("PUT", url(API.Path.avatar))
         request.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
-        let (data, response) = try await perform { try await Self.uploadSession.upload(for: request, from: jpeg) }
+        let (data, response) = try await perform { try await load(request, uploading: jpeg, using: Self.uploadSession) }
         return try decode(data, response)
     }
 
@@ -152,6 +157,25 @@ struct APIClient {
     /// Cancels, declines or unfriends.
     func removeFriend(_ userID: UUID) async throws -> ProfileDTO {
         try await send("DELETE", API.Path.friend(userID))
+    }
+
+    // MARK: Safety (M11.2)
+
+    func blockedUsers() async throws -> [UserDTO] {
+        try await send("GET", API.Path.blocks)
+    }
+
+    /// Also unfriends them and takes each other's live moments out of both inboxes.
+    func block(_ userID: UUID) async throws {
+        let _: Empty = try await send("POST", API.Path.block(userID))
+    }
+
+    func unblock(_ userID: UUID) async throws {
+        let _: Empty = try await send("DELETE", API.Path.block(userID))
+    }
+
+    func report(_ report: ReportRequest) async throws {
+        let _: Empty = try await send("POST", API.Path.reports, body: report)
     }
 
     // MARK: Instance
@@ -246,7 +270,7 @@ struct APIClient {
     /// One of a backed-up memory's photos (`API.Memories.variants`).
     func memoryFile(_ id: UUID, _ variant: String) async throws -> Data {
         let request = makeRequest("GET", url(API.Path.memoryFile(id, variant)))
-        let (data, response) = try await perform { try await Self.uploadSession.data(for: request) }
+        let (data, response) = try await perform { try await load(request, using: Self.uploadSession) }
         guard let http = response as? HTTPURLResponse else { throw APIError.invalidResponse }
         if Self.isCloudflareAccessResponse(http) { throw APIError.cloudflareAccessDenied }
         guard http.statusCode == 200, data.starts(with: [0xFF, 0xD8]) else { throw APIError.invalidResponse }
@@ -258,7 +282,14 @@ struct APIClient {
         let request = makeRequest("GET", url(path))
         let temporary: URL, response: URLResponse
         do {
-            (temporary, response) = try await Self.uploadSession.download(for: request)
+            if DemoServer.handles(request.url) {
+                let (data, demoResponse) = await DemoServer.shared.respond(to: request, body: nil)
+                temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+                try data.write(to: temporary)
+                response = demoResponse
+            } else {
+                (temporary, response) = try await Self.uploadSession.download(for: request)
+            }
         } catch let error as URLError {
             throw APIError.transport(error)
         }
@@ -288,7 +319,7 @@ struct APIClient {
 
     private func send<Response: Decodable>(_ method: String, _ path: String, query: [URLQueryItem] = []) async throws -> Response {
         let request = makeRequest(method, url(path, query: query))
-        let (data, response) = try await perform { try await Self.session.data(for: request) }
+        let (data, response) = try await perform { try await load(request, using: Self.session) }
         return try decode(data, response)
     }
 
@@ -296,7 +327,7 @@ struct APIClient {
         var request = makeRequest(method, url(path))
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try API.makeEncoder().encode(body)
-        let (data, response) = try await perform { try await Self.session.data(for: request) }
+        let (data, response) = try await perform { try await load(request, using: Self.session) }
         return try decode(data, response)
     }
 
@@ -317,8 +348,15 @@ struct APIClient {
 
         var request = makeRequest("POST", url(path))
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
-        let (data, response) = try await perform { try await Self.uploadSession.upload(for: request, from: form) }
+        let (data, response) = try await perform { try await load(request, uploading: form, using: Self.uploadSession) }
         return try decode(data, response)
+    }
+
+    /// The network, or the built-in demo (M11.3) when that's the server.
+    private func load(_ request: URLRequest, uploading body: Data? = nil, using session: URLSession) async throws -> (Data, URLResponse) {
+        if DemoServer.handles(request.url) { return await DemoServer.shared.respond(to: request, body: body) }
+        if let body { return try await session.upload(for: request, from: body) }
+        return try await session.data(for: request)
     }
 
     private func makeRequest(_ method: String, _ url: URL) -> URLRequest {
