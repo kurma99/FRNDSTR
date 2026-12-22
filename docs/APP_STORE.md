@@ -1,6 +1,7 @@
 # App Store listing (M11)
 
-Everything to paste into App Store Connect. Screenshots: `docs/screenshots/app-store/` (6.9", from the
+Everything to paste into App Store Connect. Screenshots: `docs/screenshots/app-store/6.3/` (1206 × 2622, the size
+App Store Connect asks for), 6.9" ones in `docs/screenshots/app-store/` (from the
 built-in demo).
 
 ## App information
