@@ -12,6 +12,7 @@ struct SettingsView: View {
     @AppStorage(MemoryBackup.enabledKey) private var backUpMemories = true
     @State private var confirmLogout = false
     @State private var showEditProfile = false
+    @State private var showDeleteAccount = false
 
     var body: some View {
         Form {
@@ -106,6 +107,13 @@ struct SettingsView: View {
             }
 
             Section {
+                Button("Delete account…", role: .destructive) { showDeleteAccount = true }
+                    .accessibilityIdentifier("deleteAccountButton")
+            } footer: {
+                Text("Removes your account and everything you shared from \(app.instanceName).")
+            }
+
+            Section {
                 Button("Log out", role: .destructive) { confirmLogout = true }
                     .accessibilityIdentifier("logoutButton")
                     .confirmationDialog("Log out of Frndstr?", isPresented: $confirmLogout, titleVisibility: .visible) {
@@ -116,6 +124,9 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .sheet(isPresented: $showEditProfile) {
             EditProfileView()
+        }
+        .sheet(isPresented: $showDeleteAccount) {
+            DeleteAccountView()
         }
     }
 }

@@ -176,6 +176,25 @@ final class FrndstrUITests: XCTestCase {
         }
     }
 
+    // MARK: Account (M11)
+
+    /// Settings › Delete account asks for the password; a wrong one keeps the account and says why.
+    @MainActor
+    func testDeleteAccountNeedsThePassword() throws {
+        let app = launch(.settings)
+        let delete = app.buttons["deleteAccountButton"]
+        for _ in 0..<6 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
+        let password = app.secureTextFields["deleteAccountPassword"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.tap()
+        password.typeText("not-the-password")
+        app.buttons["confirmDeleteAccountButton"].tap()
+        XCTAssertTrue(app.staticTexts["That's not your password."].waitForExistence(timeout: 10))
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Settings"].exists, "still signed in")
+    }
+
     // MARK: Journal
 
     @MainActor

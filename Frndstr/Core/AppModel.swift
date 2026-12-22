@@ -155,6 +155,17 @@ final class AppModel {
         clearSession()
     }
 
+    /// Deletes the account on the server, then everything of it on this iPhone (Journal, waiting moments)
+    /// and signs out. Throws (and keeps everything) if the server refuses, e.g. a wrong password.
+    func deleteAccount(password: String) async throws {
+        guard let client, let userID = currentUser?.id else { return }
+        try await client.deleteAccount(password: password)
+        try? FileManager.default.removeItem(at: MomentArchive.forUser(userID).root)
+        MomentOutbox.shared.removeAll(for: userID)
+        Notifier.shared.removeAll()
+        clearSession()
+    }
+
     /// Refreshes the profile; signs out if the server no longer accepts the token.
     func refreshCurrentUser() async {
         guard phase == .signedIn, let client else { return }

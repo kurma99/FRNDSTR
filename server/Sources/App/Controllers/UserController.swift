@@ -9,6 +9,7 @@ struct UserController: RouteCollection {
         protected.get("users", use: list)
         protected.get("users", ":userID", use: profile)
         protected.patch("me", use: updateProfile)
+        protected.delete("me", use: deleteAccount)
         protected.on(.PUT, "me", "avatar", body: .collect(maxSize: ByteCount(value: API.Limits.maxAvatarBytes)), use: uploadAvatar)
         protected.delete("me", "avatar", use: deleteAvatar)
         protected.get("takeout", use: takeout)
@@ -52,6 +53,26 @@ struct UserController: RouteCollection {
     }
 
     /// Raw JPEG/PNG body. The app sends a square, downscaled image.
+    /// Deletes the caller's account with everything they own (App Store 5.1.1(v)). The password confirms it.
+    /// The last admin can't leave others without one: they first make someone else admin in the dashboard.
+    @Sendable
+    func deleteAccount(req: Request) async throws -> HTTPStatus {
+        let user = try req.auth.require(User.self)
+        let password = try req.content.decode(DeleteAccountRequest.self).password
+        guard try await req.password.async.verify(password, created: user.passwordHash) else {
+            throw Abort(.forbidden, reason: "That's not your password.")
+        }
+        if user.isAdmin {
+            let admins = try await User.query(on: req.db).filter(\.$isAdminValue == true).count()
+            let everyone = try await User.query(on: req.db).count()
+            guard admins > 1 || everyone == 1 else {
+                throw Abort(.conflict, reason: "You're the only admin. Make someone else admin in the dashboard first, so the server isn't left without one.")
+            }
+        }
+        try await UserAdmin.delete(user, app: req.application)
+        return .noContent
+    }
+
     @Sendable
     func uploadAvatar(req: Request) async throws -> UserDTO {
         let user = try req.auth.require(User.self)

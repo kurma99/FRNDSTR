@@ -103,6 +103,16 @@ public struct MomentWindow: Codable, Sendable, Equatable {
 }
 
 
+/// `DELETE /api/me`: deletes your account and everything you own on the server (App Store 5.1.1(v)).
+/// The password confirms it's really you.
+public struct DeleteAccountRequest: Codable, Sendable, Equatable {
+    public var password: String
+
+    public init(password: String) {
+        self.password = password
+    }
+}
+
 public struct UpdateProfileRequest: Codable, Sendable, Equatable {
     public var displayName: String
 

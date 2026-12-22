@@ -125,6 +125,11 @@ struct APIClient {
         try await send("GET", API.Path.users)
     }
 
+    /// Deletes the account and everything it owns on the server.
+    func deleteAccount(password: String) async throws {
+        let _: Empty = try await send("DELETE", API.Path.me, body: DeleteAccountRequest(password: password))
+    }
+
     func updateProfile(displayName: String) async throws -> UserDTO {
         try await send("PATCH", API.Path.me, body: UpdateProfileRequest(displayName: displayName))
     }
