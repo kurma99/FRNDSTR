@@ -74,12 +74,14 @@ developer has no access to any server and the app has no analytics or third-part
 ## Age rating
 
 Answer the questionnaire with:
-- Unrestricted web access: No
+- Unrestricted web access: No (the dashboard link opens Safari)
 - User-generated content: Yes (photos and comments between friends), with reporting and blocking
+- Social media: Yes (the Friends feed; reviewers compare it to BeReal)
+- Social media disabled for users under 13: No (no age check; the privacy policy says it's not for under-13s)
 - Messaging and chat: Yes (comments)
 - Everything else: None
 
-Expected result: 12+ or 13+, depending on the questionnaire version.
+Expected result: 13+ or 16+.
 
 ## Export compliance
 
