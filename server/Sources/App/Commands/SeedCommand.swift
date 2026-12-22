@@ -213,14 +213,24 @@ private struct GradientMaker {
             .create(on: app.db)
     }
 
-    /// The app's composite: `back` with `front` at 30 % width in the top-left corner, black-framed
-    /// (see `MomentComposer`), plus a 270 × 360 thumbnail.
+    /// The app's composite (`MomentComposer`) for a 1080 × 1440 `back`: `front` at 30 % width in the
+    /// top-left corner, 4 % margin, rounded by 12 % of its width, with a thin black frame; plus a
+    /// 270 × 360 thumbnail.
     func composite(back: String, front: String, to path: String, thumbnail: String) async throws {
         let ffmpeg = app.appConfig.ffmpegPath
+        // Alpha of a rounded rectangle the size of the frame, corner radius `r`.
+        func rounded(_ r: Int) -> String {
+            "if(lte(hypot(max(0\\,abs(X-W/2)-(W/2-\(r)))\\,max(0\\,abs(Y-H/2)-(H/2-\(r))))\\,\(r))\\,255\\,0)"
+        }
+        let filter = [
+            "color=c=black:s=332x440:d=1,format=rgba,geq=r=0:g=0:b=0:a='\(rounded(41))'[frame]",
+            "[1:v]scale=324:432,format=rgba,geq=r='r(X\\,Y)':g='g(X\\,Y)':b='b(X\\,Y)':a='\(rounded(39))'[small]",
+            "[0:v][frame]overlay=39:39[framed]",
+            "[framed][small]overlay=43:43",
+        ].joined(separator: ";")
         try await ProcessRunner.run(ffmpeg, [
             "-y", "-v", "error", "-i", back, "-i", front,
-            "-filter_complex", "[1:v]scale=324:432,pad=336:444:6:6:black[f];[0:v][f]overlay=36:36",
-            "-frames:v", "1", "-q:v", "3", path,
+            "-filter_complex", filter, "-frames:v", "1", "-q:v", "3", path,
         ])
         try await ProcessRunner.run(ffmpeg, ["-y", "-v", "error", "-i", path, "-vf", "scale=270:360",
                                              "-frames:v", "1", "-q:v", "4", thumbnail])
