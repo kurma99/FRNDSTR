@@ -24,6 +24,9 @@ RUN export DEBIAN_FRONTEND=noninteractive \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --user-group --create-home --home-dir /app frndstr
+# Ubuntu makes home folders private (750). Platforms that run apps as their own user (HexOS: 568)
+# must still be able to read the program and the dashboard templates; only frndstr can change them.
+RUN chmod 755 /app
 WORKDIR /app
 COPY --from=build --chown=frndstr:frndstr /staging /app
 # Admin dashboard templates.

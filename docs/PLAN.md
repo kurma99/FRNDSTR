@@ -328,7 +328,12 @@ What App Review needs before Frndstr can go on the App Store. The user chose a *
 - [x] **Demo mode**: "Try the demo" on the connect screen runs the whole app against sample data inside the app (no server, nothing on the internet); for App Review and for people curious before they set up a server. Done 2026-12-22: `DemoServer` answers every API call `APIClient` and `ImagePipeline` would send to `https://demo.frndstr.invalid`; sample friends, locked and unlocked live moments, a Friends feed with conversations, eight Journal days; drawn photos (no assets). Sending, comments, reactions, friends, block and report all work and last until the app quits; "Leave the demo" in Settings wipes it. `-uiTestBuiltInDemo` starts in it (store screenshots)
 - [x] **Privacy policy & support page** (GitHub Pages in `docs/site/`): the developer collects nothing; everything lives on the user's own server
 - [x] **Store listing**: screenshots in the required sizes from demo mode, description, keywords, review notes (demo mode, why plain HTTP is allowed, who moderates)
-- [ ] Build 10 to App Store Connect; user fills in App Privacy, age rating, pricing and submits
+- [x] Build 10 to App Store Connect; user fills in App Privacy, age rating, pricing and submits. Build 11 (2026-12-22) fixed the icon and is the one submitted for review
+
+### M12 — HexOS app catalog (after the App Store release)
+The user wants to submit the server to HexOS so people can install it from there.
+- [x] Image runs as another user (HexOS uses 568): `/app` is `755` (Ubuntu makes home folders `750`, which hid the dashboard templates, so the setup page failed). Tested as 568 and as `frndstr`
+- [ ] HexOS app definition (data folder mounted at `/data`, writable by 568; port 8080; env `INSTANCE_NAME`, `TIME_ZONE`), test on a HexOS box, submit
 
 **M10c — Cleanup**
 - [x] App (2026-12-21, build 8): Feed, Compose, Profile, the video player, post endpoints in `APIClient`, "Share as a post", the post-only "Saving to Photos" settings and the "New family posts" notification setting are gone. Post notifications from older servers are skipped; an old notification tap opens Moments. `SocialTarget` is moments-only
