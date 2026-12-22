@@ -138,7 +138,7 @@ public enum API {
     /// **Release step:** set it to the new build number together with `CURRENT_PROJECT_VERSION`, and
     /// only update the server once that build is available in TestFlight. An app test checks that the
     /// app's own build is at least this.
-    public static let minimumAppBuild = 9
+    public static let minimumAppBuild = 10
 
     public static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
