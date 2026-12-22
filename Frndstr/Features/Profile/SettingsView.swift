@@ -51,6 +51,12 @@ struct SettingsView: View {
                     Label("Notifications", systemImage: "bell.badge")
                 }
                 .accessibilityIdentifier("notificationSettingsLink")
+                NavigationLink {
+                    BlockedPeopleView()
+                } label: {
+                    Label("Blocked people", systemImage: "hand.raised")
+                }
+                .accessibilityIdentifier("blockedPeopleLink")
             }
 
             Section {

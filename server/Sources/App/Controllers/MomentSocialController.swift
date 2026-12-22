@@ -67,8 +67,10 @@ struct MomentSocialController: RouteCollection {
     func reactions(req: Request) async throws -> [ReactionDTO] {
         let viewerID = try req.auth.require(User.self).requireID()
         let (momentID, _) = try await Self.viewableMoment(req, viewerID: viewerID)
+        let hidden = try await Block.hiddenIDs(for: viewerID, on: req.db)
         return try await MomentReaction.query(on: req.db)
             .filter(\.$momentID == momentID)
+            .filter(\.$user.$id !~ Array(hidden))
             .with(\.$user)
             .sort(\.$createdAt, .descending)
             .all()
@@ -82,8 +84,10 @@ struct MomentSocialController: RouteCollection {
     func comments(req: Request) async throws -> [CommentDTO] {
         let viewerID = try req.auth.require(User.self).requireID()
         let (momentID, _) = try await Self.viewableMoment(req, viewerID: viewerID)
+        let hidden = try await Block.hiddenIDs(for: viewerID, on: req.db)
         return try await MomentComment.query(on: req.db)
             .filter(\.$momentID == momentID)
+            .filter(\.$author.$id !~ Array(hidden))
             .with(\.$author)
             .sort(\.$createdAt, .ascending)
             .limit(1000)
@@ -136,7 +140,10 @@ struct MomentSocialController: RouteCollection {
     /// moment's conversation, also while it's hidden from everyone else (Journal). Otherwise 403 (locked) or 404.
     static func viewableMoment(_ req: Request, viewerID: UUID) async throws -> (id: UUID, ownerID: UUID) {
         guard let id = req.parameters.get("momentID", as: UUID.self) else { throw Abort(.badRequest) }
+        return try await viewableMoment(id, req: req, viewerID: viewerID)
+    }
 
+    static func viewableMoment(_ id: UUID, req: Request, viewerID: UUID) async throws -> (id: UUID, ownerID: UUID) {
         var locked = false
         if let live = try await Moment.find(id, on: req.db), live.expiresAt > .now {
             let ownerID = live.$sender.id

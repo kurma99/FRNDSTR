@@ -47,7 +47,8 @@ struct MomentsView: View {
             .onChange(of: outbox.entries.count) { old, new in
                 if new < old { Task { await model.refresh(using: app) } }
             }
-            .task {
+            // Also after blocking someone (M11.2): their moments are gone.
+            .task(id: app.blocksRevision) {
                 await model.refresh(using: app)
                 await friends.refresh(using: app)
             }
@@ -322,6 +323,9 @@ private struct ReceivedMomentCard: View {
     let moment: MomentDTO
     var onSocialChange: (MomentSocial) -> Void
 
+    @State private var reporting: ReportSubject?
+    @State private var blocking: UserDTO?
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
@@ -345,6 +349,10 @@ private struct ReceivedMomentCard: View {
                 .accessibilityIdentifier("momentSenderLink")
                 Spacer()
                 TimeLeftBadge(expiresAt: moment.expiresAt)
+                // Not in Xcode previews, where a glass `Menu` crashes (see `PublicMomentCard.showsMenu`).
+                if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
+                    moreMenu
+                }
             }
 
             if moment.isLocked {
@@ -362,7 +370,24 @@ private struct ReceivedMomentCard: View {
                 MomentSocialBar(target: SocialTarget(moment: moment), social: social, onChange: onSocialChange)
             }
         }
+        .safetyDialogs(reporting: $reporting, blocking: $blocking)
         .accessibilityElement(children: .contain)
+    }
+
+    /// Report or block (M11.2).
+    private var moreMenu: some View {
+        Menu {
+            // A locked moment can't be reported yet (the server doesn't show it); its sender can be blocked.
+            SafetyMenuItems(subject: moment.isLocked ? nil : .moment(moment.id, by: moment.sender),
+                            person: moment.sender, reporting: $reporting, blocking: $blocking)
+        } label: {
+            Label("More", systemImage: "ellipsis")
+                .labelStyle(.iconOnly)
+                .frame(width: 32, height: 32)
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .accessibilityIdentifier("momentMenu")
     }
 }
 

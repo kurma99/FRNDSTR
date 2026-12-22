@@ -29,6 +29,8 @@ struct WebController: RouteCollection {
         admin.post("settings", "moment-window", use: saveMomentWindow)
         admin.post("settings", "minimum-build", use: saveMinimumBuild)
         admin.post("maintenance", "cleanup", use: cleanUp)
+        admin.post("reports", ":reportID", "dismiss", use: dismissReport)
+        admin.post("reports", ":reportID", "remove", use: removeReported)
     }
 
     // MARK: Entry, setup, login
@@ -152,6 +154,8 @@ struct WebController: RouteCollection {
         /// The admin's own minimum (0 = none) and the one that comes with this server version.
         var minimumBuild: Int
         var builtInMinimumBuild: Int
+        var reports: [ReportAdmin.Row]
+        var hasReports: Bool
     }
 
     @Sendable
@@ -167,6 +171,7 @@ struct WebController: RouteCollection {
         }
         let window = try await MomentTime.window(on: req.db)
         let host = req.headers.first(name: .host) ?? "this-server:8080"
+        let reports = try await ReportAdmin.rows(on: req.db)
 
         let context = DashboardContext(
             title: "Dashboard", instanceName: instanceName(req), csrf: WebSession.csrf(req),
@@ -180,7 +185,8 @@ struct WebController: RouteCollection {
             timeZone: req.application.appConfig.timeZone.identifier,
             serverAddress: "http://\(host)",
             minimumBuild: try await InstanceSetting.minimumClientBuild(on: req.db),
-            builtInMinimumBuild: req.application.appConfig.minimumAppBuild
+            builtInMinimumBuild: req.application.appConfig.minimumAppBuild,
+            reports: reports, hasReports: !reports.isEmpty
         )
         return try await req.view.render("dashboard", context)
     }
@@ -212,6 +218,32 @@ struct WebController: RouteCollection {
             WebSession.flash("Invite \(invite.displayCode) revoked.", req: req)
         }
         return req.redirect(to: "/admin#invites")
+    }
+
+    // MARK: Reports
+
+    @Sendable
+    func dismissReport(req: Request) async throws -> Response {
+        try WebSession.verifyCSRF(req)
+        try await targetReport(req).delete(on: req.db)
+        WebSession.flash("Report dismissed.", req: req)
+        return req.redirect(to: "/admin#reports")
+    }
+
+    @Sendable
+    func removeReported(req: Request) async throws -> Response {
+        try WebSession.verifyCSRF(req)
+        let report = try await targetReport(req)
+        try await ReportAdmin.remove(report, app: req.application)
+        WebSession.flash(report.kind == "comment" ? "Comment deleted." : "Moment removed.", req: req)
+        return req.redirect(to: "/admin#reports")
+    }
+
+    private func targetReport(_ req: Request) async throws -> Report {
+        guard let id = req.parameters.get("reportID", as: UUID.self), let report = try await Report.find(id, on: req.db) else {
+            throw Abort(.notFound)
+        }
+        return report
     }
 
     // MARK: Users

@@ -159,6 +159,25 @@ struct APIClient {
         try await send("DELETE", API.Path.friend(userID))
     }
 
+    // MARK: Safety (M11.2)
+
+    func blockedUsers() async throws -> [UserDTO] {
+        try await send("GET", API.Path.blocks)
+    }
+
+    /// Also unfriends them and takes each other's live moments out of both inboxes.
+    func block(_ userID: UUID) async throws {
+        let _: Empty = try await send("POST", API.Path.block(userID))
+    }
+
+    func unblock(_ userID: UUID) async throws {
+        let _: Empty = try await send("DELETE", API.Path.block(userID))
+    }
+
+    func report(_ report: ReportRequest) async throws {
+        let _: Empty = try await send("POST", API.Path.reports, body: report)
+    }
+
     // MARK: Instance
 
     func config() async throws -> InstanceConfig {

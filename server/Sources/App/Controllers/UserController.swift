@@ -21,7 +21,11 @@ struct UserController: RouteCollection {
 
     @Sendable
     func list(req: Request) async throws -> [UserDTO] {
-        try await User.query(on: req.db).sort(\.$displayName).all().map { try $0.toDTO() }
+        // Blocked people (either way) don't show up to be added (M11.2).
+        let hidden = try await Block.hiddenIDs(for: try req.auth.require(User.self).requireID(), on: req.db)
+        return try await User.query(on: req.db).sort(\.$displayName).all()
+            .filter { !hidden.contains(try $0.requireID()) }
+            .map { try $0.toDTO() }
     }
 
     @Sendable

@@ -47,6 +47,7 @@ func configure(_ app: Application, config: AppConfig = .fromEnvironment()) async
     app.migrations.add(MoveHighlightsToPublicMoments(mediaDirectory: config.mediaDirectory))
     app.migrations.add(CreateMomentSocial())
     app.migrations.add(AddEventAboutMoment())
+    app.migrations.add(CreateBlocksAndReports())
 
     // Same ISO-8601 dates as the app.
     ContentConfiguration.global.use(encoder: API.makeEncoder(), for: .json)

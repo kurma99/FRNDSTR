@@ -113,6 +113,29 @@ public struct DeleteAccountRequest: Codable, Sendable, Equatable {
     }
 }
 
+/// `POST /api/reports` (M11.2, App Store 1.2): flags a moment, a comment or a person for the admins.
+public struct ReportRequest: Codable, Sendable, Equatable {
+    public enum Kind: String, Codable, Sendable {
+        case moment
+        case comment
+        case user
+    }
+
+    public var kind: Kind
+    /// The moment's, comment's or person's ID.
+    public var targetID: UUID
+    /// For comments: the moment it's on.
+    public var momentID: UUID?
+    public var reason: String?
+
+    public init(kind: Kind, targetID: UUID, momentID: UUID? = nil, reason: String? = nil) {
+        self.kind = kind
+        self.targetID = targetID
+        self.momentID = momentID
+        self.reason = reason
+    }
+}
+
 public struct UpdateProfileRequest: Codable, Sendable, Equatable {
     public var displayName: String
 

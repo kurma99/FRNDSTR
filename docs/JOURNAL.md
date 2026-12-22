@@ -4,6 +4,20 @@ Newest entries on top. For each session: what was done, decisions made (and why)
 
 ---
 
+## 2026-12-22 — M11.1 + M11.2: delete account, report & block
+
+**Done**
+- Delete account in Settings (password required, the last admin is guarded); `DELETE /api/me`.
+- Blocks: `blocks` table, `/api/blocks` (list / block / unblock). Blocking unfriends, removes each other's live moments from both inboxes and rejects friend requests both ways. It also hides comments, reactions and notifications in both directions and removes the person from the user list.
+- Reports: `POST /api/reports` (moment, comment or person, with a reason), only for things the reporter can see. A new Reports section at the top of the dashboard shows them, with "Delete comment" / "Remove moment" and "Dismiss".
+- App: a "…" menu on friends' moment cards and on public cards; Report / Block in a comment's context menu and in the friends list (long press). Settings › Blocked people lets you unblock. Feeds reload after a block (`AppModel.blocksRevision`).
+- Tests: `SafetyTests` (2, 71 server tests total). UI tests report a public moment and block then unblock Emil; the test re-sends Emil's request over the API, so the demo data stays the same.
+
+**Decisions**
+- Blocking hides people **both ways**: it's simpler to reason about, and it's what people expect from "block".
+- Report reasons are sent in English, so any admin can read them.
+- No new `FriendshipStatus` case for blocked people (older builds would fail to decode it); a blocked request is a 403.
+
 ## 2026-12-21 — M10.3: reactions & comments on moments
 
 **Done**

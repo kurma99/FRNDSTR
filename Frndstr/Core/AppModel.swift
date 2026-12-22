@@ -30,6 +30,13 @@ final class AppModel {
         friendsFilterRequest = userID
     }
 
+    /// Goes up when someone is blocked or unblocked (M11.2); the feeds and friends lists reload.
+    private(set) var blocksRevision = 0
+
+    func didChangeBlocks() {
+        blocksRevision += 1
+    }
+
     /// Why the app can't be used with this server right now (M10.1); `ContentView` then shows only
     /// `UpdateRequiredView`, never half-loaded screens.
     enum Blocker: Equatable {

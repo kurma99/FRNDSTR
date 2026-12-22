@@ -69,6 +69,10 @@ enum UserAdmin {
             try await Friendship.query(on: db)
                 .group(.or) { $0.filter(\.$requester.$id == userID).filter(\.$addressee.$id == userID) }
                 .delete()
+            try await Block.query(on: db)
+                .group(.or) { $0.filter(\.$blocker.$id == userID).filter(\.$blocked.$id == userID) }
+                .delete()
+            try await Report.query(on: db).filter(\.$reporter.$id == userID).delete()
             try await Event.query(on: db).filter(\.$user.$id == userID).delete()
             try await Event.query(on: db).filter(\.$actor.$id == userID).delete()
             try await UserToken.query(on: db).filter(\.$user.$id == userID).delete()

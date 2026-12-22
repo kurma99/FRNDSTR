@@ -10,6 +10,34 @@
   <main>
     #if(flash):<div class="flash" role="status">#(flash)</div>#endif
 
+    <section id="reports">
+      <h2>Reports</h2>
+      #if(!hasReports):<p class="muted">Nothing reported. When someone reports a moment, a comment or a person in the app, it shows up here.</p>#else:
+      <p class="muted">Deal with reports promptly: remove what breaks your rules, and delete accounts that keep doing it (People › Manage).</p>
+      <div class="scroll"><table class="wide">
+        <thead><tr><th>When</th><th>What</th><th>About</th><th>Reported by</th><th></th></tr></thead>
+        <tbody>
+        #for(report in reports):
+          <tr>
+            <td class="nowrap">#(report.created)</td>
+            <td><span class="badge">#(report.kind)</span>
+              #if(report.snapshot):<div>“#(report.snapshot)”</div>#endif
+              #if(report.reason):<div class="muted">Reason: #(report.reason)</div>#endif</td>
+            <td>#(report.about)</td>
+            <td>#(report.reporter)</td>
+            <td><div class="actions">
+              #if(report.canRemove):<form class="inline" method="post" action="/admin/reports/#(report.id)/remove">
+                <input type="hidden" name="csrf" value="#(csrf)"><button class="small danger" type="submit">#(report.removeLabel)</button></form>#endif
+              <form class="inline" method="post" action="/admin/reports/#(report.id)/dismiss">
+                <input type="hidden" name="csrf" value="#(csrf)"><button class="small" type="submit">Dismiss</button></form>
+            </div></td>
+          </tr>
+        #endfor
+        </tbody>
+      </table></div>
+      #endif
+    </section>
+
     <section id="storage">
       <h2>Storage · #(stats.totalSize) in total</h2>
       <div class="grid">

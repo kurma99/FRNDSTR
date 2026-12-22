@@ -323,8 +323,8 @@ Only matters at the extra-large accessibility text sizes (AX3+); normal sizes we
 
 ### M11 — App Store (2026-12-22)
 What App Review needs before Frndstr can go on the App Store. The user chose a **built-in demo mode** over a public demo server.
-- [ ] **Delete account in the app** (guideline 5.1.1(v)): Settings › Delete account, with the password; server `DELETE /api/me` removes the person and everything they own (like the dashboard's delete). The last admin can't delete themselves without making someone else admin first
-- [ ] **Report & block** (guideline 1.2): report a moment, a comment or a person; block a person (unfriends, stops requests both ways, hides their comments and reactions from you). Reports show up in the admin dashboard; Settings lists blocked people to unblock
+- [x] **Delete account in the app** (guideline 5.1.1(v)): Settings › Delete account, with the password; server `DELETE /api/me` removes the person and everything they own (like the dashboard's delete). The last admin can't delete themselves without making someone else admin first
+- [x] **Report & block** (guideline 1.2): report a moment, a comment or a person; block a person (unfriends, stops requests both ways, hides their comments and reactions from you). Reports show up in the admin dashboard; Settings lists blocked people to unblock. Done 2026-12-22: blocking also hides it the other way round, drops each other's live moments and notifications and leaves them out of "More people"; reports keep a copy of the text, and the dashboard can delete the comment or remove the moment
 - [ ] **Demo mode**: "Try the demo" on the connect screen runs the whole app against sample data inside the app (no server, nothing on the internet); for App Review and for people curious before they set up a server
 - [ ] **Privacy policy & support page** (GitHub Pages in `docs/site/`): the developer collects nothing; everything lives on the user's own server
 - [ ] **Store listing**: screenshots in the required sizes from demo mode, description, keywords, review notes (demo mode, why plain HTTP is allowed, who moderates)

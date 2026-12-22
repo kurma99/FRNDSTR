@@ -25,4 +25,5 @@ func routes(_ app: Application) throws {
     try api.register(collection: InboxController())
     try api.register(collection: PublicMomentController())
     try api.register(collection: MemoryController())
+    try api.register(collection: SafetyController())
 }

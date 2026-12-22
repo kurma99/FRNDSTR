@@ -195,6 +195,75 @@ final class FrndstrUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Settings"].exists, "still signed in")
     }
 
+    // MARK: Report & block (M11.2)
+
+    /// A friend's public moment can be reported from its "…" menu.
+    @MainActor
+    func testReportAFriendsPublicMoment() throws {
+        let app = launch(.friends)
+        let cards = publicMomentCards(in: app)
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 20))
+        let card = try XCTUnwrap(cards.allElementsBoundByIndex.first { !$0.staticTexts.firstMatch.label.hasPrefix("You,") },
+                                 "no friend's public moment in the demo feed")
+        card.buttons["publicMomentMenu"].tap()
+        let report = app.buttons["Report…"]
+        XCTAssertTrue(report.waitForExistence(timeout: 5))
+        report.tap()
+        let spam = app.buttons["Spam"]
+        XCTAssertTrue(spam.waitForExistence(timeout: 5))
+        spam.tap()
+        XCTAssertTrue(app.staticTexts["Thanks for reporting"].waitForExistence(timeout: 10))
+        app.buttons["OK"].tap()
+    }
+
+    /// Blocking Emil (who asked to be friends) drops his request; Settings › Blocked people unblocks him.
+    /// Emil sends his request again at the end, so the demo data stays as it was.
+    @MainActor
+    func testBlockAndUnblockSomeone() async throws {
+        let app = launch(.friends)
+        app.buttons["addFriendsButton"].tap()
+        let accept = app.buttons["accept-emil"]
+        XCTAssertTrue(accept.waitForExistence(timeout: 15), "Emil's request is missing (demo.sh --reset)")
+        addTeardownBlock { try? await Self.requestFriendship(from: "emil", to: "demo") }
+
+        app.staticTexts["Emil"].firstMatch.press(forDuration: 1)
+        app.buttons["Block Emil"].tap()
+        let confirm = app.buttons["Block"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertTrue(accept.waitForNonExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["add-emil"].exists, "blocked people aren't offered to add")
+
+        app.tabBars.buttons["Settings"].tap()
+        app.buttons["blockedPeopleLink"].tap()
+        let unblock = app.buttons["unblock-emil"]
+        XCTAssertTrue(unblock.waitForExistence(timeout: 10))
+        unblock.tap()
+        XCTAssertTrue(unblock.waitForNonExistence(timeout: 10))
+    }
+
+    /// Signs in as `username` over the API (all demo accounts use "demodemo") and sends `other` a friend request.
+    private static func requestFriendship(from username: String, to other: String) async throws {
+        let base = URL(string: "http://localhost:8090/api")!
+        func request(_ path: String, method: String = "GET", token: String? = nil, json: [String: String]? = nil) async throws -> Data {
+            var request = URLRequest(url: base.appending(path: path))
+            request.httpMethod = method
+            request.setValue("99999", forHTTPHeaderField: "Frndstr-Build")
+            if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+            if let json {
+                request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                request.httpBody = try JSONSerialization.data(withJSONObject: json)
+            }
+            return try await URLSession.shared.data(for: request).0
+        }
+        let login = try JSONSerialization.jsonObject(
+            with: try await request("auth/login", method: "POST", json: ["username": username, "password": "demodemo"])) as? [String: Any]
+        let token = try XCTUnwrap(login?["token"] as? String)
+        let users = try JSONSerialization.jsonObject(with: try await request("users", token: token)) as? [[String: Any]]
+        let id = try XCTUnwrap(users?.first { $0["username"] as? String == other }?["id"] as? String)
+        _ = try await request("friends/\(id)", method: "POST", token: token)
+    }
+
     // MARK: Journal
 
     @MainActor
