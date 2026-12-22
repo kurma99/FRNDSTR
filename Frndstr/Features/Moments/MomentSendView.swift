@@ -214,7 +214,7 @@ struct MomentSendView: View {
             if !friends.hasLoaded {
                 ProgressView().frame(maxWidth: .infinity)
             } else if isJustForMe {
-                Text("You don't have friends yet, so this moment is just for you. It's kept in your Memories. Add family members in Friends to send them moments.")
+                Text("You don't have friends yet, so this moment is just for you. It's kept in your Memories. Add friends in the Friends tab to send them moments.")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else if options.audience == .allFriends {

@@ -82,7 +82,7 @@ struct WebController: RouteCollection {
         admin.isAdmin = true
         try await admin.create(on: req.db)
         WebSession.logIn(try admin.requireID(), req: req)
-        WebSession.flash("Welcome! Create invite codes below so your family can join from the app.", req: req)
+        WebSession.flash("Welcome! Create invite codes below so your friends can join from the app.", req: req)
         return req.redirect(to: "/admin")
     }
 

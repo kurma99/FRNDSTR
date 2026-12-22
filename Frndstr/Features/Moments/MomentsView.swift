@@ -31,18 +31,9 @@ struct MomentsView: View {
                 }
                 .padding(.vertical, 12)
             }
-            // Same header as Friends: the title in the wordmark's script, top left. The plain title
-            // stays for back buttons ("< Moments") but isn't drawn in the bar.
+            // The same large title as Friends, Journal and Settings.
             .navigationTitle("Moments")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar(removing: .title)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Wordmark(text: String(localized: "Moments"), size: 30)
-                        .fixedSize()
-                }
-                .sharedBackgroundVisibility(.hidden)
-
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("New moment", systemImage: "plus") { showCapture = true }
                         .accessibilityIdentifier("newMomentButton")

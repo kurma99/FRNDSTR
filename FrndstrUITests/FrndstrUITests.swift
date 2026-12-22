@@ -71,7 +71,7 @@ final class FrndstrUITests: XCTestCase {
         let app = launch(.friends)
         let add = app.buttons["addFriendsButton"]
         XCTAssertTrue(add.waitForExistence(timeout: 20))
-        // "+" is pinned on the left, so it's on screen no matter how many friends there are.
+        // "+" is pinned on the right, so it's on screen no matter how many friends there are.
         XCTAssertTrue(app.windows.firstMatch.frame.contains(add.frame))
         add.tap()
         // The friends list: requests to accept or people to add.

@@ -1,7 +1,7 @@
 import FrndstrAPI
 import SwiftUI
 
-/// Friends tab: everyone's icon in a bar on top ("+" to add friends, then you, then your friends),
+/// Friends tab: everyone's icon in a bar on top (you, your friends, and "+" on the right to add more),
 /// and below it the moments people chose to keep public. Tapping an icon shows only that
 /// person's moments; tapping it again shows everyone again.
 struct FriendsFeedView: View {
@@ -37,17 +37,8 @@ struct FriendsFeedView: View {
                 }
                 .padding(.vertical, 12)
             }
-            // Same header as Moments: the title in the wordmark's script, top left.
+            // The same large title as Moments, Journal and Settings.
             .navigationTitle("Friends")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar(removing: .title)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Wordmark(text: String(localized: "Friends"), size: 30)
-                        .fixedSize()
-                }
-                .sharedBackgroundVisibility(.hidden)
-            }
             .refreshable {
                 async let people: Void = friends.refresh(using: app)
                 await feedModel.refresh(using: app)
@@ -106,7 +97,7 @@ struct FriendsFeedView: View {
     }
 }
 
-/// "+" to add friends pinned on the left, then you and your friends (these scroll). Tapping someone
+/// You and your friends (these scroll), and "+" to add friends pinned on the right. Tapping someone
 /// filters the feed to them (thick ring + check mark), tapping them again shows everyone.
 /// The "+" doesn't scroll away, so it stays reachable with many friends.
 struct FriendsBar: View {
@@ -119,15 +110,15 @@ struct FriendsBar: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            addFriendsButton
-                .padding(.leading, 16)
-                .padding(.trailing, 14)
             if scrolls {
                 ScrollView(.horizontal) { people }
                     .scrollIndicators(.hidden)
             } else {
                 people
             }
+            addFriendsButton
+                .padding(.leading, 14)
+                .padding(.trailing, 16)
         }
         .padding(.vertical, 4)
     }
@@ -141,7 +132,7 @@ struct FriendsBar: View {
                 bubble(for: friend, title: friend.displayName)
             }
         }
-        .padding(.trailing, 16)
+        .padding(.leading, 16)
         // Room for the selected ring's check mark, which sits on the edge.
         .padding(.vertical, 2)
     }
@@ -213,8 +204,10 @@ struct PublicFeedEmptyState: View {
 struct PublicMomentCard: View {
     let moment: PublicMomentDTO
     let isOwn: Bool
-    /// `false` for image tests: `ImageRenderer` crashes on a `Menu`.
-    var showsMenu = true
+    /// `false` for image tests (`ImageRenderer` crashes on a `Menu`) and in Xcode previews, where this
+    /// glass `Menu` crashes too (AttributeGraph, since the iOS 27 simulator; the app itself is fine and
+    /// `testMakeOwnCardPrivateFromFeed` uses it).
+    var showsMenu = ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1"
     var onMadePrivate: () -> Void
     var onSocialChange: (MomentSocial) -> Void = { _ in }
 
@@ -289,18 +282,30 @@ struct PublicMomentCard: View {
             Text(isOwn ? String(localized: "You") : moment.owner.displayName)
                 .font(.headline)
             // Side by side normally; stacked at large text sizes so neither gets squeezed.
-            let stacked = dynamicTypeSize.isAccessibilitySize
-            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1)) : AnyLayout(HStackLayout(spacing: 4))
-            layout {
-                Text(moment.takenAt, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
-                if let place = moment.location?.placeName {
-                    if !stacked { Text("·") }
-                    Text(place).lineLimit(stacked ? 2 : 1)
+            // (Two plain stacks rather than `AnyLayout`: switching layouts next to the "…" menu crashed previews.)
+            Group {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 1) {
+                        takenAt
+                        if let place = moment.location?.placeName { Text(place).lineLimit(2) }
+                    }
+                } else {
+                    HStack(spacing: 4) {
+                        takenAt
+                        if let place = moment.location?.placeName {
+                            Text("·")
+                            Text(place).lineLimit(1)
+                        }
+                    }
                 }
             }
             .font(.caption)
             .foregroundStyle(.secondary)
         }
+    }
+
+    private var takenAt: some View {
+        Text(moment.takenAt, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
     }
 
     private func makePrivate() {

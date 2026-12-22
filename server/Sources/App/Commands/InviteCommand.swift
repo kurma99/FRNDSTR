@@ -10,7 +10,7 @@ struct InviteCommand: AsyncCommand {
         init() {}
     }
 
-    var help: String { "Creates single-use invite codes for new family members." }
+    var help: String { "Creates single-use invite codes for new friends." }
 
     func run(using context: CommandContext, signature: Signature) async throws {
         let db = context.application.db

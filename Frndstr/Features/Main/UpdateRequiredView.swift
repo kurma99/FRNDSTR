@@ -82,7 +82,7 @@ struct UpdateRequiredView: View {
 
 #if DEBUG
 #Preview("App too old") {
-    UpdateRequiredView(blocker: .appTooOld("This version of Frndstr is too old for Family. Please update the app."))
+    UpdateRequiredView(blocker: .appTooOld("This version of Frndstr is too old for Friends Server. Please update the app."))
         .previewEnvironment()
 }
 

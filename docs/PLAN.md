@@ -311,6 +311,12 @@ Only matters at the extra-large accessibility text sizes (AX3+); normal sizes we
 - [x] Bug: the server only saved someone's time zone when they called the streaks / moment-time / moment endpoints. Until then a friend counted as being in the instance zone, so between 00:00 and 11:00 UTC "sent today" could be wrong for pairs far apart (caught by `todayIsTheEarlierOfTheTwoDates`, which failed depending on the time of day). Also hit anyone who travelled and hadn't opened Moments since
 - [x] Fix: every authenticated request remembers the zone the app reports (`TokenAuthenticator`); it's only written when it changes
 
+**M10.6 — Polish** ✅ (2026-12-22)
+- [x] Friends tab: the "+" for adding friends sits on the **right** of the friends bar (pinned, so it never scrolls away)
+- [x] Moments and Friends get the same header as Journal and Settings (standard large title, same spacing) instead of the script wordmark
+- [x] Wording: "family" → "friends" everywhere people read it (app, notifications, dashboard, invite command). It's Frndstr, not fmly
+- Found on the way: the own-card "…" `Menu` crashes **Xcode previews** (AttributeGraph, iOS 27 simulator); previews now hide it (`XCODE_RUNNING_FOR_PREVIEWS`), the app keeps it (UI test covers it)
+
 **M10c — Cleanup**
 - [x] App (2026-12-21, build 8): Feed, Compose, Profile, the video player, post endpoints in `APIClient`, "Share as a post", the post-only "Saving to Photos" settings and the "New family posts" notification setting are gone. Post notifications from older servers are skipped; an old notification tap opens Moments. `SocialTarget` is moments-only
 - [x] **Tapping a person** (a friend's name on a moment, a friend in the friends list) switches to the **Friends tab with them selected** (user's choice); `AppModel.friendsFilterRequest`, `PersonLink`

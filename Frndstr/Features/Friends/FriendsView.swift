@@ -32,7 +32,7 @@ struct FriendsView: View {
                 if model.overview.friends.isEmpty {
                     Text(others.isEmpty
                          ? "No friends yet. Friends are who you'll share your daily moments with."
-                         : "No friends yet. Add family members below to share your daily moments with them.")
+                         : "No friends yet. Add people below to share your daily moments with them.")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -64,7 +64,7 @@ struct FriendsView: View {
             }
 
             if !others.isEmpty {
-                Section("Family on \(app.instanceName)") {
+                Section("More people on \(app.instanceName)") {
                     ForEach(others) { user in
                         PersonRow(user: user) {
                             Button { Task { await model.add(user, using: app) } } label: {

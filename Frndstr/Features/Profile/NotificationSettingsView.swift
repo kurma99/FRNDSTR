@@ -44,7 +44,7 @@ struct NotificationSettingsView: View {
             } header: {
                 Text("Reminders")
             } footer: {
-                Text("The moment time is the same for the whole family and changes every day (\(app.momentWindow.startHour):00–\(app.momentWindow.endHour):00). The streak reminder only comes if a streak would end at midnight.")
+                Text("The moment time is the same for all your friends and changes every day (\(app.momentWindow.startHour):00–\(app.momentWindow.endHour):00). The streak reminder only comes if a streak would end at midnight.")
             }
         }
         .navigationTitle("Notifications")

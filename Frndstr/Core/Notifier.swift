@@ -193,7 +193,7 @@ final class Notifier: NSObject {
         guard NotificationSettings.isEnabled(.dailyMomentTime) else { return }
 
         let text = NotificationText(title: String(localized: "⚡️ Time for your moment"),
-                                    body: String(localized: "Take it now – your family is taking theirs too."),
+                                    body: String(localized: "Take it now – your friends are taking theirs too."),
                                     route: .moments, thread: "moment-time")
         for (id, date) in zip(ids, [time.today, time.tomorrow]) where date > .now {
             let components = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)

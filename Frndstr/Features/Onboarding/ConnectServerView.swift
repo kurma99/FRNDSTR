@@ -20,7 +20,7 @@ struct ConnectServerView: View {
 
                 VStack(spacing: 6) {
                     Wordmark(size: 64)
-                    Text("Your family's private feed")
+                    Text("Your private moments with friends")
                         .font(.headline)
                         .opacity(0.9)
                 }
