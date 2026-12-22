@@ -21,14 +21,14 @@ final class ImagePipeline {
         memory.object(forKey: url as NSURL)
     }
 
-    func image(for url: URL, token: String?, access: CloudflareAccess? = nil) async throws -> UIImage {
+    func image(for url: URL, token: String?, extraHeaders: [String: String] = [:]) async throws -> UIImage {
         if let cached = cachedImage(for: url) { return cached }
         if let running = inFlight[url] { return try await running.value }
 
         var request = URLRequest(url: url)
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
         request.setValue(APIClient.build, forHTTPHeaderField: API.clientBuildHeader)
-        for (field, value) in access?.headers ?? [:] {
+        for (field, value) in extraHeaders {
             request.setValue(value, forHTTPHeaderField: field)
         }
 

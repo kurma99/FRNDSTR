@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// First screen: enter the address of the family's self-hosted server.
+/// First screen: enter the address of your Frndstr server (or try the built-in demo).
 struct ConnectServerView: View {
     @Environment(AppModel.self) private var app
     @State private var address = ""
     @State private var usesCloudflareAccess = false
     @State private var accessClientID = ""
     @State private var accessClientSecret = ""
+    @State private var usesCustomHeaders = false
+    @State private var customHeaders = [CustomHeaders.Header(name: "", value: "")]
     @State private var isConnecting = false
     @State private var errorMessage: String?
     @FocusState private var fieldFocused: Bool
@@ -15,6 +17,31 @@ struct ConnectServerView: View {
         ZStack {
             BrandBackground()
 
+            // Scrolls once Cloudflare Access or custom headers make it taller than the screen.
+            GeometryReader { proxy in
+                ScrollView {
+                    content
+                        .frame(minHeight: proxy.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollDismissesKeyboard(.interactively)
+            }
+        }
+        .onAppear {
+            if let url = app.serverURL { address = ServerAddress.displayString(for: url) }
+            if let access = app.cloudflareAccess {
+                usesCloudflareAccess = true
+                accessClientID = access.clientID
+                accessClientSecret = access.clientSecret
+            }
+            if let headers = app.customHeaders {
+                usesCustomHeaders = true
+                customHeaders = headers.headers
+            }
+        }
+    }
+
+    private var content: some View {
             VStack(spacing: 28) {
                 Spacer()
 
@@ -77,6 +104,23 @@ struct ConnectServerView: View {
                 .accessibilityHint("Turn on if your server is published through a Cloudflare Tunnel protected by Cloudflare Access.")
                 .accessibilityIdentifier("cfAccessToggle")
 
+                VStack(spacing: 12) {
+                    Toggle(isOn: $usesCustomHeaders.animation()) {
+                        Label("Custom headers", systemImage: "list.bullet.rectangle")
+                            .font(.subheadline.weight(.medium))
+                    }
+                    .tint(Theme.ink.opacity(0.7))
+                    .foregroundStyle(Theme.ink)
+                    .padding(.horizontal, 8)
+                    .accessibilityHint("Turn on if a proxy in front of your server needs its own headers, such as an API key.")
+                    .accessibilityIdentifier("customHeadersToggle")
+
+                    if usesCustomHeaders {
+                        CustomHeadersEditor(headers: $customHeaders)
+                            .transition(.blurReplace)
+                    }
+                }
+
                 // No server yet? The whole app with sample friends, on this iPhone only (M11.3).
                 Button {
                     app.startDemo()
@@ -106,22 +150,13 @@ struct ConnectServerView: View {
                 Spacer()
 
                 Text(usesCloudflareAccess
-                     ? LocalizedStringKey("Enter your tunnel's address (e.g. https://frndstr.example.com) and a service token from Cloudflare Zero Trust › Access › Service Auth. Your Access policy needs a Service Auth rule for that token.")
-                     : "Enter the address and port of your Frndstr server. Plain http works fine on your home network or over Tailscale (e.g. 100.x.y.z:8080).")
+                     ? LocalizedStringKey("Enter your tunnel's address (e.g. frndstr.example.com) and a service token from Cloudflare Zero Trust › Access › Service Auth. Your Access policy needs a Service Auth rule for that token.")
+                     : "Enter your server's address, like frndstr.example.com or 100.x.y.z:8080. No need for http:// or https://: Frndstr tries the secure connection first and falls back to plain http, which is fine on your home network or over Tailscale.")
                     .font(.footnote)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Theme.ink.opacity(0.8))
             }
             .padding(24)
-        }
-        .onAppear {
-            if let url = app.serverURL { address = ServerAddress.displayString(for: url) }
-            if let access = app.cloudflareAccess {
-                usesCloudflareAccess = true
-                accessClientID = access.clientID
-                accessClientSecret = access.clientSecret
-            }
-        }
     }
 
     private var accessToken: CloudflareAccess? {
@@ -131,6 +166,11 @@ struct ConnectServerView: View {
     private var canConnect: Bool {
         !address.trimmingCharacters(in: .whitespaces).isEmpty && !isConnecting
             && (!usesCloudflareAccess || accessToken != nil)
+            && (!usesCustomHeaders || headersToSend != nil)
+    }
+
+    private var headersToSend: CustomHeaders? {
+        usesCustomHeaders ? CustomHeaders(customHeaders) : nil
     }
 
     private func credentialField(_ title: LocalizedStringKey, text: Binding<String>, isSecret: Bool) -> some View {
@@ -158,7 +198,7 @@ struct ConnectServerView: View {
         Task {
             defer { isConnecting = false }
             do {
-                try await app.connect(to: address, access: accessToken)
+                try await app.connect(to: address, access: accessToken, headers: headersToSend)
                 errorMessage = nil
             } catch {
                 withAnimation { errorMessage = error.localizedDescription }

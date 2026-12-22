@@ -20,14 +20,84 @@ import Testing
         ("  nas.tail1234.ts.net:8080/ ", "http://nas.tail1234.ts.net:8080"),
         ("https://photos.example.com/", "https://photos.example.com"),
         ("HTTP://100.71.61.43:8080", "http://100.71.61.43:8080"),
+        // Typos and pastes.
+        ("http:/frndstr.example.com", "http://frndstr.example.com"),
+        ("http//frndstr.example.com", "http://frndstr.example.com"),
+        ("https:frndstr.example.com", "https://frndstr.example.com"),
+        ("htps://frndstr.example.com", "https://frndstr.example.com"),
+        ("hhttp:///frndstr.example.com", "http://frndstr.example.com"),
+        ("https:\\\\frndstr.example.com", "https://frndstr.example.com"),
+        ("//frndstr.example.com", "http://frndstr.example.com"),
+        ("://frndstr.example.com", "http://frndstr.example.com"),
+        ("Frndstr.Example.com", "http://frndstr.example.com"),
+        ("frndstr. example .com", "http://frndstr.example.com"),
+        ("192,168,1,20:8080", "http://192.168.1.20:8080"),
+        ("192.168.1.20;8080", "http://192.168.1.20:8080"),
+        ("192.168.1.20：8080", "http://192.168.1.20:8080"),
+        ("frndstr.example.com:", "http://frndstr.example.com"),
+        ("frndstr.example.com.", "http://frndstr.example.com"),
+        ("\"frndstr.example.com\"", "http://frndstr.example.com"),
+        ("http://192.168.1.20:8080/admin#users", "http://192.168.1.20:8080"),
+        ("https://frndstr.example.com/api/health?x=1", "https://frndstr.example.com"),
+        ("example.com/frndstr/", "http://example.com/frndstr"),
+        ("example.com/frndstr/login", "http://example.com/frndstr"),
+        // Hosts that only look like a scheme.
+        ("httpbin.org", "http://httpbin.org"),
+        ("https.example.com", "http://https.example.com"),
+        ("localhost:8090", "http://localhost:8090"),
+        ("[::1]:8080", "http://[::1]:8080"),
     ])
     func parsesAddresses(input: String, expected: String) {
         #expect(ServerAddress.parse(input)?.absoluteString == expected)
     }
 
-    @Test(arguments: ["", "   ", "ftp://example.com", "http://"])
+    @Test(arguments: ["", "   ", "ftp://example.com", "http://", "https:///", ":8080", "//"])
     func rejectsInvalid(input: String) {
         #expect(ServerAddress.parse(input) == nil)
+    }
+
+    /// Without a scheme: https first, then http. With one: exactly that.
+    @Test func triesHTTPSFirstUnlessTheSchemeIsGiven() {
+        #expect(ServerAddress.candidates(for: "frndstr.example.com").map(\.absoluteString)
+                == ["https://frndstr.example.com", "http://frndstr.example.com"])
+        #expect(ServerAddress.candidates(for: "100.64.0.5:8080").map(\.absoluteString)
+                == ["https://100.64.0.5:8080", "http://100.64.0.5:8080"])
+        #expect(ServerAddress.candidates(for: "http://100.64.0.5:8080").map(\.absoluteString) == ["http://100.64.0.5:8080"])
+        #expect(ServerAddress.candidates(for: "htps:/frndstr.example.com").map(\.absoluteString) == ["https://frndstr.example.com"])
+        #expect(ServerAddress.candidates(for: "ftp://x").isEmpty)
+    }
+}
+
+@MainActor
+@Suite struct CustomHeadersTests {
+    @Test func cleansAndSends() throws {
+        let headers = try #require(CustomHeaders([
+            .init(name: " X-Api-Key ", value: " abc123\n"),
+            .init(name: "X-Proxy-Token: s3cret", value: ""),   // a whole pasted line
+            .init(name: "", value: ""),                          // an empty row is ignored
+        ]))
+        #expect(headers.fields == ["X-Api-Key": "abc123", "X-Proxy-Token": "s3cret"])
+    }
+
+    @Test(arguments: [
+        ("X-Api-Key", ""), ("", "value"), ("Bad Name", "x"), ("Ümlaut", "x"),
+        ("Authorization", "Basic x"), ("frndstr-build", "1"), ("Host", "x"),
+    ])
+    func refusesUnusableHeaders(name: String, value: String) {
+        #expect(CustomHeaders.problem(name: name, value: value) != nil)
+        #expect(CustomHeaders([.init(name: name, value: value)]) == nil)
+    }
+
+    @Test func nothingToSendIsNil() {
+        #expect(CustomHeaders([]) == nil)
+        #expect(CustomHeaders([.init(name: " ", value: "")]) == nil)
+    }
+
+    @Test func apiClientSendsThemWithCloudflare() throws {
+        let headers = try #require(CustomHeaders([.init(name: "X-Api-Key", value: "abc")]))
+        let client = APIClient(baseURL: URL(string: "https://x.example")!,
+                               access: CloudflareAccess(clientID: "id", clientSecret: "secret"), customHeaders: headers)
+        #expect(client.extraHeaders == ["X-Api-Key": "abc", "CF-Access-Client-Id": "id", "CF-Access-Client-Secret": "secret"])
     }
 }
 

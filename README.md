@@ -107,8 +107,11 @@ To build the image from source: clone the repo, `cd server && docker compose up 
 
 Not on the App Store. Open `Frndstr.xcodeproj`, set **your own** team and bundle identifier under
 *Signing & Capabilities*, and run it on your iPhone or ship it to your friends through TestFlight.
-On first launch, enter the server address and an invite code: `https://box.tailnet.ts.net`,
-`http://100.x.y.z:8080`, or your Cloudflare tunnel address plus service token.
+On first launch, enter the server address and an invite code: `box.tailnet.ts.net`, `100.x.y.z:8080`,
+or your Cloudflare tunnel address plus service token. No need for `http://`: the app tries https first and
+falls back to http, and it forgives typos like `http:/` or a pasted dashboard link. A proxy that wants its
+own headers (e.g. an API key) gets them via **Custom headers**. Or tap **Try the demo** to look around
+without a server.
 
 Plain HTTP is allowed on purpose (`NSAllowsArbitraryLoads`) so Tailscale IPs work without certificates;
 traffic inside a tailnet is encrypted anyway.

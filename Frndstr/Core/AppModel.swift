@@ -17,6 +17,8 @@ final class AppModel {
     private(set) var token: String?
     /// Service token when the server sits behind Cloudflare Access.
     private(set) var cloudflareAccess: CloudflareAccess?
+    /// Extra headers for a proxy in front of the server.
+    private(set) var customHeaders: CustomHeaders?
     /// Reaction palette configured by the server admin.
     private(set) var reactionEmojis: [String] = API.defaultReactionEmojis
     private(set) var momentWindow: MomentWindow = .default
@@ -64,7 +66,7 @@ final class AppModel {
 
     /// Client for the current server, authenticated when signed in.
     var client: APIClient? {
-        serverURL.map { APIClient(baseURL: $0, token: token, access: cloudflareAccess) }
+        serverURL.map { APIClient(baseURL: $0, token: token, access: cloudflareAccess, customHeaders: customHeaders) }
     }
 
     init() {
@@ -72,6 +74,7 @@ final class AppModel {
         instanceName = defaults.string(forKey: Keys.instanceName) ?? "Frndstr"
         token = Keychain.get(Keys.token)
         cloudflareAccess = CloudflareAccess.load()
+        customHeaders = CustomHeaders.load()
         if let palette = defaults.stringArray(forKey: Keys.reactionEmojis), !palette.isEmpty {
             reactionEmojis = palette
         }
@@ -98,28 +101,53 @@ final class AppModel {
 
     // MARK: Server
 
-    /// Pass `access` for servers behind Cloudflare Access (e.g. a Cloudflare Tunnel).
-    func connect(to input: String, access: CloudflareAccess? = nil) async throws {
-        guard let url = ServerAddress.parse(input) else {
-            throw APIError.server(status: 0, reason: String(localized: "Please enter an address like 192.168.1.20:8080."))
+    /// Pass `access` for servers behind Cloudflare Access (e.g. a Cloudflare Tunnel), `headers` for any
+    /// other proxy that wants its own. Without a scheme in `input` it tries https first, then http.
+    func connect(to input: String, access: CloudflareAccess? = nil, headers: CustomHeaders? = nil) async throws {
+        let candidates = ServerAddress.candidates(for: input)
+        guard !candidates.isEmpty else {
+            throw APIError.server(status: 0, reason: String(localized: "Please enter an address like frndstr.example.com or 192.168.1.20:8080."))
         }
-        let health = try await APIClient(baseURL: url, access: access).health()
+        let (url, health) = try await Self.firstAnswering(candidates, access: access, headers: headers)
         guard health.apiVersion >= API.version else {
             throw APIError.server(status: 0, reason: String(localized: "\(health.instanceName) runs an older Frndstr server than this app needs. Ask whoever runs it to update the server."))
         }
         serverURL = url
         cloudflareAccess = access
         CloudflareAccess.save(access)
+        customHeaders = headers
+        CustomHeaders.save(headers)
         instanceName = health.instanceName
         defaults.set(url, forKey: Keys.serverURL)
         defaults.set(health.instanceName, forKey: Keys.instanceName)
+    }
+
+    /// The first address whose Frndstr server answers. If none does, the most telling error: one from a
+    /// server that answered (not Frndstr, Cloudflare said no) over "can't connect", and for connection
+    /// problems the last one tried (plain http), whose message fits a home server best.
+    private static func firstAnswering(_ candidates: [URL], access: CloudflareAccess?,
+                                       headers: CustomHeaders?) async throws -> (URL, HealthResponse) {
+        var answered: Error?, unreachable: Error?
+        for url in candidates {
+            do {
+                return (url, try await APIClient(baseURL: url, access: access, customHeaders: headers).health())
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch APIError.transport(let error) {
+                unreachable = APIError.transport(error)
+            } catch {
+                answered = answered ?? error
+            }
+        }
+        throw answered ?? unreachable ?? APIError.invalidResponse
     }
 
     /// Checks the server's API level (on launch and from the update screen). Offline counts as fine:
     /// the app works from its caches until the server can be asked again.
     func checkServer() async {
         guard let url = serverURL,
-              let health = try? await APIClient(baseURL: url, access: cloudflareAccess).health() else { return }
+              let health = try? await APIClient(baseURL: url, access: cloudflareAccess, customHeaders: customHeaders).health()
+        else { return }
         if health.apiVersion < API.version {
             blocker = .serverTooOld
         } else if blocker == .serverTooOld {
@@ -148,6 +176,8 @@ final class AppModel {
         serverURL = DemoServer.baseURL
         cloudflareAccess = nil
         CloudflareAccess.save(nil)
+        customHeaders = nil
+        CustomHeaders.save(nil)
         instanceName = DemoServer.instanceName
         defaults.set(DemoServer.baseURL, forKey: Keys.serverURL)
         defaults.set(DemoServer.instanceName, forKey: Keys.instanceName)
@@ -169,6 +199,8 @@ final class AppModel {
         serverURL = nil
         cloudflareAccess = nil
         CloudflareAccess.save(nil)
+        customHeaders = nil
+        CustomHeaders.save(nil)
         defaults.removeObject(forKey: Keys.serverURL)
     }
 

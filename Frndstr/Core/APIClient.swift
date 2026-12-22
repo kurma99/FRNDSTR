@@ -41,6 +41,13 @@ struct APIClient {
     var token: String?
     /// Service token for servers behind Cloudflare Access.
     var access: CloudflareAccess?
+    /// The person's own extra headers, for a proxy in front of the server.
+    var customHeaders: CustomHeaders?
+
+    /// Everything sent on top of the app's own headers: the Cloudflare token and custom headers.
+    var extraHeaders: [String: String] {
+        (access?.headers ?? [:]).merging(customHeaders?.fields ?? [:]) { $1 }
+    }
 
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.default
@@ -370,7 +377,7 @@ struct APIClient {
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        for (field, value) in access?.headers ?? [:] {
+        for (field, value) in extraHeaders {
             request.setValue(value, forHTTPHeaderField: field)
         }
         return request
