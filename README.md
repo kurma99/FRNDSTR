@@ -7,10 +7,11 @@
 Self-hosted BeReal for you and your friends. An iOS app and a small server you run with one `docker compose up`.
 
 <p align="center">
-  <img src="docs/screenshots/moments.png" width="24%" alt="Moments">
-  <img src="docs/screenshots/moment.png" width="24%" alt="A moment">
+  <img src="docs/screenshots/moments.png" width="28%" alt="Moments">
+  <img src="docs/screenshots/friends.png" width="28%" alt="Friends feed">
+  <img src="docs/screenshots/journal.png" width="28%" alt="Journal">
 </p>
-<p align="center"><sub>Demo data; photos from <a href="https://unsplash.com">Unsplash</a> via <a href="https://picsum.photos">Lorem Picsum</a>.</sub></p>
+<p align="center"><sub>Moments, Friends, Journal. Demo data from <code>server/scripts/demo.sh</code>.</sub></p>
 
 ## Features
 
