@@ -34,8 +34,13 @@ nonisolated struct MemoriesCalendar: Sendable {
     }
 
     /// Weekday headers in display order: MON … SUN (localized, uppercased).
-    var weekdaySymbols: [String] {
-        let symbols = calendar.shortStandaloneWeekdaySymbols // Sunday first
+    var weekdaySymbols: [String] { ordered(calendar.shortStandaloneWeekdaySymbols) }
+
+    /// M … S, for large text where three letters don't fit a seventh of the width.
+    var narrowWeekdaySymbols: [String] { ordered(calendar.veryShortStandaloneWeekdaySymbols) }
+
+    /// Calendar symbols come Sunday first; this puts them in display order.
+    private func ordered(_ symbols: [String]) -> [String] {
         let start = calendar.firstWeekday - 1
         return (0..<7).map { symbols[(start + $0) % 7].uppercased(with: calendar.locale) }
     }

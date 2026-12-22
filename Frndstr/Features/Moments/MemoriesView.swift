@@ -6,6 +6,7 @@ import SwiftUI
 /// on your server (`MemoryBackup`).
 struct MemoriesView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var memories: [ArchivedMoment] = []
     @State private var selected: ArchivedMoment?
     @State private var playback: Playback?
@@ -29,7 +30,9 @@ struct MemoriesView: View {
             LazyVStack(alignment: .leading, spacing: 32) {
                 if let archive {
                     ForEach(months) { month in
-                        MonthGrid(month: month, weekdays: calendar.weekdaySymbols, calendar: calendar.calendar,
+                        MonthGrid(month: month,
+                                  weekdays: dynamicTypeSize.isAccessibilitySize ? calendar.narrowWeekdaySymbols : calendar.weekdaySymbols,
+                                  calendar: calendar.calendar,
                                   archive: archive) {
                             playback = Playback(memories: month.memories, startIndex: 0)
                         } onSelect: { day in

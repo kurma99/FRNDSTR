@@ -219,6 +219,7 @@ struct PublicMomentCard: View {
     var onSocialChange: (MomentSocial) -> Void = { _ in }
 
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var errorMessage: String?
 
     var body: some View {
@@ -287,11 +288,14 @@ struct PublicMomentCard: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(isOwn ? String(localized: "You") : moment.owner.displayName)
                 .font(.headline)
-            HStack(spacing: 4) {
+            // Side by side normally; stacked at large text sizes so neither gets squeezed.
+            let stacked = dynamicTypeSize.isAccessibilitySize
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 1)) : AnyLayout(HStackLayout(spacing: 4))
+            layout {
                 Text(moment.takenAt, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
                 if let place = moment.location?.placeName {
-                    Text("·")
-                    Text(place).lineLimit(1)
+                    if !stacked { Text("·") }
+                    Text(place).lineLimit(stacked ? 2 : 1)
                 }
             }
             .font(.caption)

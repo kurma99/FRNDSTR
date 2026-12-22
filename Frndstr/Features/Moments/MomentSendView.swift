@@ -324,8 +324,10 @@ struct MomentSendView: View {
                 }
             }
             .font(.headline)
+            .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .frame(height: 30)
+            // At least the usual height; large text gets more room instead of "Send to all frien…".
+            .frame(minHeight: 30)
         }
         .primaryButtonStyle()
         .controlSize(.large)

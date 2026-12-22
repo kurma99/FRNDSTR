@@ -300,12 +300,12 @@ The reactions and comments from the old feed move over to moments, so the social
 - [x] "Comments & reactions" notifications are **on by default** now (2026-12-21; anyone who switched them off keeps them off)
 - **Done when:** a friend reacts and comments on your moment, you get notified, and both show up on the moment; after 24h a private moment's comments are gone and a public one's are still there.
 
-**M10.4 — Large text (low priority)**
-Only matters at the extra-large accessibility text sizes (AX3+); normal sizes are fine. Found by the M10.2 previews.
-- [ ] Friends card header: date squeezed, place cut off ("Kiel, G…") → stack date and place on two lines at accessibility sizes
-- [ ] Moments status card: "Today's moment time" breaks into syllables
-- [ ] Journal weekday headers wrap ("MO/N") → single-letter weekdays at large sizes
-- [ ] Send button truncates ("Send to all frien…")
+**M10.4 — Large text** ✅ (2026-12-22)
+Only matters at the extra-large accessibility text sizes (AX3+); normal sizes were fine. Checked in previews at AX 3.
+- [x] Friends card header: date and place stack on two lines at accessibility sizes
+- [x] Moments status card: "Today's moment time" and the time stack instead of breaking words
+- [x] Journal weekday headers: single letters (M T W …) at accessibility sizes
+- [x] Send button: grows with its text instead of a fixed 30 pt height
 
 **M10.5 — Streak "today" used a stale time zone** ✅ (2026-12-20)
 - [x] Bug: the server only saved someone's time zone when they called the streaks / moment-time / moment endpoints. Until then a friend counted as being in the instance zone, so between 00:00 and 11:00 UTC "sent today" could be wrong for pairs far apart (caught by `todayIsTheEarlierOfTheTwoDates`, which failed depending on the time of day). Also hit anyone who travelled and hadn't opened Moments since

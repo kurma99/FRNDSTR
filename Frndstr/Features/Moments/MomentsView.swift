@@ -9,6 +9,7 @@ struct MomentsView: View {
     let friends: FriendsModel
 
     @Environment(AppModel.self) private var app
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private let outbox = MomentOutbox.shared
     @State private var showCapture = false
     /// Unlocked received moments currently on screen (for screenshot reports).
@@ -83,12 +84,17 @@ struct MomentsView: View {
             withAnimation(.smooth) { revealedTime = time.timeIntervalSinceReferenceDate }
         } label: {
             Label {
-                HStack(spacing: 4) {
+                // At large text sizes the time goes under the words instead of breaking them up.
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 4))
+                layout {
                     Text(time > .now ? "Today's moment time:" : "Today's moment time was")
-                    Text(formatted)
-                        .blur(radius: isTimeRevealed ? 0 : 6)
-                    if !isTimeRevealed {
-                        Image(systemName: "eye")
+                    HStack(spacing: 4) {
+                        Text(formatted)
+                            .blur(radius: isTimeRevealed ? 0 : 6)
+                        if !isTimeRevealed {
+                            Image(systemName: "eye")
+                        }
                     }
                 }
             } icon: {
