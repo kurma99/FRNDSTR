@@ -4,6 +4,20 @@ Newest entries on top. For each session: what was done, decisions made (and why)
 
 ---
 
+## 2026-12-22 — M11.3: built-in demo mode
+
+**Done**
+- `Core/DemoServer.swift`: a pretend server inside the app. `APIClient` (all requests, uploads and downloads) and `ImagePipeline` send anything for `demo.frndstr.invalid` there instead of the network. It speaks the real DTOs, parses multipart uploads, and keeps changes in memory.
+- Sample data: you plus Anna, Ben, Cleo and Dani as friends, Emil asking to be friends, Finn to add. There are three live moments (two from today, locked until you share yours) and a dozen public moments with reactions and comments. Eight Journal days come "back from the backup". Photos are drawn (gradient, sun, an SF Symbol; a smiley selfie) and composited with `MomentComposer`.
+- When you send a moment, two friends react and comment a few seconds later.
+- "Try the demo" on the connect screen; Settings shows "Demo, on this iPhone", and "Leave the demo" replaces Log out. Leaving also deletes the demo's Journal and outbox.
+- UI test `testTryTheBuiltInDemo` (connect screen → demo → comment → Journal → leave). Launch flags `-uiTestSignedOut` and `-uiTestBuiltInDemo`.
+- Fix: the image test of a friend's public card now hides its menu (since M11.2 friends' cards have one, and `ImageRenderer` crashes on a glass `Menu`). That crash had taken down the whole unit-test host. 75 app tests pass.
+
+**Decisions**
+- Hook in at `APIClient`/`ImagePipeline` rather than with a `URLProtocol`: upload bodies aren't reliably visible to a `URLProtocol`, and this keeps the demo path obvious.
+- No bundled photos: drawn images keep the app small and contain nobody's pictures.
+
 ## 2026-12-22 — M11.1 + M11.2: delete account, report & block
 
 **Done**

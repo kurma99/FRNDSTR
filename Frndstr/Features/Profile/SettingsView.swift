@@ -104,7 +104,9 @@ struct SettingsView: View {
 
             Section("Server") {
                 LabeledContent("Name", value: app.instanceName)
-                if let url = app.serverURL {
+                if app.isDemo {
+                    LabeledContent("Address", value: String(localized: "Demo, on this iPhone"))
+                } else if let url = app.serverURL {
                     LabeledContent("Address", value: ServerAddress.displayString(for: url))
                 }
                 if let user = app.currentUser {
@@ -120,10 +122,11 @@ struct SettingsView: View {
             }
 
             Section {
-                Button("Log out", role: .destructive) { confirmLogout = true }
+                Button(app.isDemo ? "Leave the demo" : "Log out", role: .destructive) { confirmLogout = true }
                     .accessibilityIdentifier("logoutButton")
-                    .confirmationDialog("Log out of Frndstr?", isPresented: $confirmLogout, titleVisibility: .visible) {
-                        Button("Log out", role: .destructive) { Task { await app.logout() } }
+                    .confirmationDialog(app.isDemo ? "Leave the demo?" : "Log out of Frndstr?", isPresented: $confirmLogout,
+                                        titleVisibility: .visible) {
+                        Button(app.isDemo ? "Leave the demo" : "Log out", role: .destructive) { Task { await app.logout() } }
                     }
             }
         }

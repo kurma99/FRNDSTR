@@ -195,6 +195,52 @@ final class FrndstrUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Settings"].exists, "still signed in")
     }
 
+    // MARK: Demo mode (M11.3)
+
+    /// "Try the demo" on the connect screen: sample friends, moments, the Friends feed and Journal, with
+    /// no server at all; commenting works; leaving goes back to the connect screen.
+    @MainActor
+    func testTryTheBuiltInDemo() throws {
+        let app = XCUIApplication(bundleIdentifier: Self.bundleID)
+        app.launchArguments = ["-uiTestSignedOut"]
+        app.launch()
+        let tryDemo = app.buttons["tryDemoButton"]
+        XCTAssertTrue(tryDemo.waitForExistence(timeout: 20))
+        tryDemo.tap()
+
+        // Moments: friends' moments, today's still locked.
+        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["momentSenderLink"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["lockedMoment"].firstMatch.exists)
+
+        // Friends: public moments with conversations; add a comment to one.
+        app.tabBars.buttons["Friends"].tap()
+        let cards = publicMomentCards(in: app)
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 10))
+        let card = try XCTUnwrap(cards.allElementsBoundByIndex.first { !$0.staticTexts.firstMatch.label.hasPrefix("You,") })
+        card.buttons["momentCommentsButton"].tap()
+        let field = app.textFields["commentField"].exists ? app.textFields["commentField"] : app.textViews["commentField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Hello from the demo")
+        app.buttons["sendCommentButton"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Hello from the demo'")).firstMatch
+            .waitForExistence(timeout: 10))
+        app.buttons["Done"].firstMatch.tap()
+
+        // Journal: the sample memories come "back from the backup".
+        app.tabBars.buttons["Journal"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "memoryDay").firstMatch.waitForExistence(timeout: 20))
+
+        // Leaving the demo goes back to the start.
+        app.tabBars.buttons["Settings"].tap()
+        let leave = app.buttons["logoutButton"]
+        for _ in 0..<6 where !leave.isHittable { app.swipeUp() }
+        leave.tap()
+        app.buttons["Leave the demo"].firstMatch.tap()
+        XCTAssertTrue(tryDemo.waitForExistence(timeout: 10))
+    }
+
     // MARK: Report & block (M11.2)
 
     /// A friend's public moment can be reported from its "…" menu.

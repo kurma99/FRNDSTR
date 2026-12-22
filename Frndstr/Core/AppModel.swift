@@ -135,6 +135,35 @@ final class AppModel {
         await refreshCurrentUser()   // a 426 here puts the update screen right back
     }
 
+    // MARK: Demo (M11.3)
+
+    /// Signed in to the demo built into the app (`DemoServer`) rather than a real server.
+    var isDemo: Bool { DemoServer.handles(serverURL) }
+
+    /// "Try the demo": the whole app against sample data on this iPhone. Kept across launches until
+    /// the person logs out, which ends the demo and goes back to the connect screen.
+    func startDemo() {
+        let demo = DemoServer.shared
+        demo.reset()
+        serverURL = DemoServer.baseURL
+        cloudflareAccess = nil
+        CloudflareAccess.save(nil)
+        instanceName = DemoServer.instanceName
+        defaults.set(DemoServer.baseURL, forKey: Keys.serverURL)
+        defaults.set(DemoServer.instanceName, forKey: Keys.instanceName)
+        apply(AuthResponse(token: DemoServer.token, user: demo.me))
+    }
+
+    /// Leaves no trace of the demo: its Journal and waiting moments on this iPhone go too.
+    private func endDemo() {
+        if let userID = currentUser?.id {
+            try? FileManager.default.removeItem(at: MomentArchive.forUser(userID).root)
+            MomentOutbox.shared.removeAll(for: userID)
+        }
+        DemoServer.shared.reset()
+        disconnectServer()
+    }
+
     func disconnectServer() {
         clearSession()
         serverURL = nil
@@ -159,6 +188,7 @@ final class AppModel {
     func logout() async {
         try? await client?.logout()
         Notifier.shared.removeAll()
+        if isDemo { return endDemo() }
         clearSession()
     }
 
@@ -170,6 +200,7 @@ final class AppModel {
         try? FileManager.default.removeItem(at: MomentArchive.forUser(userID).root)
         MomentOutbox.shared.removeAll(for: userID)
         Notifier.shared.removeAll()
+        if isDemo { return endDemo() }
         clearSession()
     }
 

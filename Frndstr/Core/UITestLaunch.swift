@@ -5,6 +5,8 @@ import FrndstrAPI
 /// - `-uiTestDemoLogin` signs in to the demo server (`server/scripts/demo.sh`) as demo / demodemo.
 ///   `-uiTestServer <address>` overrides the address (default `localhost:8090`).
 /// - `-uiTestTab <moments|friends|journal|settings>` opens that tab right away.
+/// - `-uiTestSignedOut` starts on the connect screen (e.g. to try the built-in demo).
+/// - `-uiTestBuiltInDemo` starts in the built-in demo (M11.3), e.g. for App Store screenshots.
 /// UI-test runs also skip the notification permission prompt, which would cover the app.
 enum UITestLaunch {
     #if DEBUG
@@ -13,7 +15,11 @@ enum UITestLaunch {
     private static let arguments: [String] = []
     #endif
 
-    static var isActive: Bool { wantsDemoLogin || initialTab != nil }
+    static var isActive: Bool { wantsDemoLogin || initialTab != nil || wantsSignedOut || wantsBuiltInDemo }
+
+    static var wantsBuiltInDemo: Bool { arguments.contains("-uiTestBuiltInDemo") }
+
+    static var wantsSignedOut: Bool { arguments.contains("-uiTestSignedOut") }
 
     static var wantsDemoLogin: Bool { arguments.contains("-uiTestDemoLogin") }
 
@@ -36,6 +42,14 @@ enum UITestLaunch {
     /// The saved session is checked first: after `demo.sh --reset` (or a Mac restart, which clears `/tmp`)
     /// the server's data is new and the old token answers 401.
     static func signInIfRequested(_ app: AppModel) async {
+        if wantsBuiltInDemo {
+            if !app.isDemo || app.phase != .signedIn { app.startDemo() }
+            return
+        }
+        if wantsSignedOut {
+            if app.isDemo { await app.logout() } else if app.phase != .connect { app.disconnectServer() }
+            return
+        }
         guard wantsDemoLogin else { return }
         let expected = ServerAddress.parse(serverAddress)
         if app.phase == .signedIn, app.serverURL == expected, app.currentUser?.username == username {

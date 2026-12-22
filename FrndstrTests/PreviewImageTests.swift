@@ -30,7 +30,7 @@ import UIKit
                 .padding(.horizontal, 16)
         }
         try render("public-moment-friend") {
-            PublicMomentCard(moment: PreviewData.publicMoments[1], isOwn: false) {}
+            PublicMomentCard(moment: PreviewData.publicMoments[1], isOwn: false, showsMenu: false) {}
                 .padding(.horizontal, 16)
         }
     }
