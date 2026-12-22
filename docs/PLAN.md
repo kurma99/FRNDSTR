@@ -317,6 +317,10 @@ Only matters at the extra-large accessibility text sizes (AX3+); normal sizes we
 - [x] Wording: "family" → "friends" everywhere people read it (app, notifications, dashboard, invite command). It's Frndstr, not fmly
 - Found on the way: the own-card "…" `Menu` crashes **Xcode previews** (AttributeGraph, iOS 27 simulator); previews now hide it (`XCODE_RUNNING_FOR_PREVIEWS`), the app keeps it (UI test covers it)
 
+**M10.7 — Camera: tap to focus (2026-12-22)**
+- [x] Tap the big photo to focus and meter there (yellow square), like the Camera app; back to continuous focus when the scene changes (`DualCamera.focus(at:)`, subject-area monitoring). The selfie inset isn't affected
+- [ ] Check on a real iPhone (the Simulator has no camera): focus square appears where tapped, the photo is sharp there, moving the phone goes back to auto focus
+
 **M10c — Cleanup**
 - [x] App (2026-12-21, build 8): Feed, Compose, Profile, the video player, post endpoints in `APIClient`, "Share as a post", the post-only "Saving to Photos" settings and the "New family posts" notification setting are gone. Post notifications from older servers are skipped; an old notification tap opens Moments. `SocialTarget` is moments-only
 - [x] **Tapping a person** (a friend's name on a moment, a friend in the friends list) switches to the **Friends tab with them selected** (user's choice); `AppModel.friendsFilterRequest`, `PersonLink`
