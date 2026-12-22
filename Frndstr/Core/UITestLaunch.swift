@@ -6,7 +6,8 @@ import FrndstrAPI
 ///   `-uiTestServer <address>` overrides the address (default `localhost:8090`).
 /// - `-uiTestTab <moments|friends|journal|settings>` opens that tab right away.
 /// - `-uiTestSignedOut` starts on the connect screen (e.g. to try the built-in demo).
-/// - `-uiTestBuiltInDemo` starts in the built-in demo (M11.3), e.g. for App Store screenshots.
+/// - `-uiTestBuiltInDemo` starts in the built-in demo (M11.3), e.g. for App Store screenshots;
+///   with `-uiTestDemoPosted` you've already shared today's moment, so friends' moments are open.
 /// UI-test runs also skip the notification permission prompt, which would cover the app.
 enum UITestLaunch {
     #if DEBUG
@@ -44,6 +45,9 @@ enum UITestLaunch {
     static func signInIfRequested(_ app: AppModel) async {
         if wantsBuiltInDemo {
             if !app.isDemo || app.phase != .signedIn { app.startDemo() }
+            #if DEBUG
+            if arguments.contains("-uiTestDemoPosted") { DemoServer.shared.addSampleSentMoment() }
+            #endif
             return
         }
         if wantsSignedOut {

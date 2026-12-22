@@ -44,7 +44,7 @@ final class DemoServer {
 
     // MARK: Sample data
 
-    private enum Sample {
+    private nonisolated enum Sample: Sendable {
         case back(Int), front(Int), composite(Int, thumbnail: Bool)
     }
 
@@ -152,6 +152,24 @@ final class DemoServer {
         publicMoments = feed.sorted { $0.takenAt > $1.takenAt }
     }
 
+    #if DEBUG
+    /// Store screenshots: as if you had already shared today's moment, so friends' moments are unlocked.
+    func addSampleSentMoment() {
+        guard sent.isEmpty else { return }
+        let id = Self.id(5, 0)
+        samples[API.Path.moment(id) + "/back"] = .back(30)
+        samples[API.Path.moment(id) + "/front"] = .front(30)
+        let friends = people.filter { friendIDs.contains($0.id) }
+        sent = [MomentDTO(id: id, sender: me, caption: "Lunch break", createdAt: .now.addingTimeInterval(-1200),
+                          expiresAt: .now.addingTimeInterval(API.Moments.lifetime - 1200), isLocked: false,
+                          backPath: API.Path.moment(id) + "/back", frontPath: API.Path.moment(id) + "/front",
+                          recipients: friends.map { MomentRecipientDTO(user: $0, viewedAt: .now, screenshotAt: nil) },
+                          layout: MomentLayout(), location: Self.places[0])]
+        reactions[id] = [friends[0].id: "😍", friends[1].id: "🔥"]
+        comments[id] = [comment(on: id, by: friends[2], "Save me a piece!", minutesAgo: 10)]
+    }
+    #endif
+
     private static func sample(_ variant: String, _ picture: Int) -> Sample {
         switch variant {
         case "back": .back(picture)
@@ -199,6 +217,12 @@ final class DemoServer {
         // A moment of "network", so loading states look natural rather than flickering.
         try? await Task.sleep(for: .milliseconds(120))
         let url = request.url ?? Self.baseURL
+        // Photos are drawn off the main thread: the Journal restore alone asks for two dozen at once.
+        if request.httpMethod ?? "GET" == "GET", let data = await photo(at: url.path()) {
+            let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                           headerFields: ["Content-Type": "image/jpeg"])!
+            return (data, response)
+        }
         let reply = route(request.httpMethod ?? "GET", url: url, request: request, body: body ?? request.httpBody)
         let response = HTTPURLResponse(url: url, statusCode: reply.status, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": reply.contentType])!
@@ -376,7 +400,7 @@ final class DemoServer {
         guard let id, path.count >= 3 else { return .error(404, "Not found") }
         switch (method, path[2]) {
         case ("GET", "back"), ("GET", "front"):
-            return .jpeg(photo(at: API.Path.moment(id) + "/" + path[2]))
+            return .jpeg(storedPhoto(at: API.Path.moment(id) + "/" + path[2]))
         case ("POST", "view"), ("POST", "screenshot"):
             return .noContent
         case ("GET", "social"):
@@ -508,7 +532,7 @@ final class DemoServer {
             return .noContent
         case ("GET", 3):
             guard let id else { break }
-            return .jpeg(photo(at: API.Path.publicMomentFile(id, path[2])))
+            return .jpeg(storedPhoto(at: API.Path.publicMomentFile(id, path[2])))
         default:
             break
         }
@@ -538,7 +562,7 @@ final class DemoServer {
             return .json(memory)
         case ("GET", 3):
             guard let id else { break }
-            return .jpeg(photo(at: API.Path.memoryFile(id, path[2])))
+            return .jpeg(storedPhoto(at: API.Path.memoryFile(id, path[2])))
         default:
             break
         }
@@ -579,12 +603,22 @@ final class DemoServer {
 
     // MARK: Photos
 
+    private func storedPhoto(at path: String) -> Data? {
+        uploads[path] ?? rendered[path]
+    }
+
     /// An uploaded photo, or a sample one (drawn once, then kept).
-    private func photo(at path: String) -> Data? {
-        if let upload = uploads[path] { return upload }
-        if let done = rendered[path] { return done }
+    private func photo(at path: String) async -> Data? {
+        if let stored = storedPhoto(at: path) { return stored }
         guard let sample = samples[path] else { return nil }
-        let data = switch sample {
+        let data = await Self.render(sample)
+        rendered[path] = data
+        return data
+    }
+
+    @concurrent
+    private nonisolated static func render(_ sample: Sample) async -> Data {
+        switch sample {
         case let .back(picture): MomentComposer.jpeg(DemoPhotos.back(picture), maxPixel: 1200)
         case let .front(picture): MomentComposer.jpeg(DemoPhotos.front(picture), maxPixel: 600)
         case let .composite(picture, thumbnail):
@@ -592,14 +626,12 @@ final class DemoServer {
                                                          height: thumbnail ? 400 : 1200),
                                 maxPixel: thumbnail ? 400 : 1200)
         }
-        rendered[path] = data
-        return data
     }
 }
 
 /// Sample photos for the demo: a sky, a sun and something in front, in a few colour moods; the "selfie"
 /// is a smiley on a soft gradient. Drawn, so the app needs no photo assets and nobody's pictures.
-enum DemoPhotos {
+nonisolated enum DemoPhotos {
     private static let moods: [(top: UIColor, bottom: UIColor)] = [
         (UIColor(red: 0.98, green: 0.62, blue: 0.38, alpha: 1), UIColor(red: 0.55, green: 0.24, blue: 0.52, alpha: 1)),
         (UIColor(red: 0.45, green: 0.74, blue: 0.98, alpha: 1), UIColor(red: 0.18, green: 0.42, blue: 0.70, alpha: 1)),
